@@ -12,6 +12,8 @@ final class AppModel {
 
     /// shows the overlay with demo data for a few seconds (settings › overlay). set by the overlay controller;
     /// nil until one exists, which disables the button.
+    let overlayDiagnostics = OverlayDiagnostics()
+    @ObservationIgnored var previewTFTPin: (() -> Void)?
     var showOverlayPreview: (() -> Void)?
     var previewLayout: ((Bool, OverlayMoment) -> Void)?
     /// the settings overlay preview closes at this time (nil: not running).
