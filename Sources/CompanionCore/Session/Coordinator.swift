@@ -369,9 +369,10 @@ public final class Coordinator {
     public func loadoutForClick(page: RunePage, matchup: Bool) -> Loadout? {
         guard phase == .client(.champSelect), settings.useOPGG, let info = champSelectInfo, info.step == .finish,
               let key = info.championKey, let champion = championCatalog?.champion(key: key),
-              champion.id == advisor.myChampionID, let advice = advisor.advice else { return nil }
+              champion.id == advisor.myChampionID,
+              page == (matchup ? advisor.matchup?.runes : advisor.advice?.runes) else { return nil }
         let plan = itemsForClick(matchup: matchup)?.plan
-        let pair = info.spells?.recommendation(advice.spellIDs ?? [], flash: settings.flashSlot)
+        let pair = info.spells?.recommendation(advisor.advice?.spellIDs ?? [], flash: settings.flashSlot)
         return Loadout(selection: info, page: page, spells: pair, items: plan, spellGuard: spellGuard)
     }
 
@@ -1255,9 +1256,8 @@ private extension Coordinator {
         game.baseFetch = nil
         suggestion = nil
         let aram = s.isHowlingAbyss
-        // the champ select prefetch is a ranked build.
-        if settings.useOPGG, prefetchedARAM == aram, let prefetched = prefetchedBase,
-           prefetched.champion == championID, aram || prefetched.role == role {
+        if settings.useOPGG, prefetchedARAM == aram, prefetchedBase?.champion == championID,
+           let prefetched = prefetchedBase?.forLiveRole(role, aram: aram) {
             setBaseBuild(prefetched, for: game)
             return
         }
@@ -1274,8 +1274,9 @@ private extension Coordinator {
         guard settings.useOPGG, let buildSource, game.baseFetch == nil else { return }
         game.baseFetch = Task { [weak self, weak game] in
             guard !Task.isCancelled else { return }
-            guard let build = await buildSource.baseBuild(championID: championID, role: role, aram: aram),
-                  !Task.isCancelled, build.role == role, build.champion == championID,
+            guard let fetched = await buildSource.baseBuild(championID: championID, role: role, aram: aram),
+                  !Task.isCancelled, fetched.champion == championID,
+                  let build = fetched.forLiveRole(role, aram: aram),
                   let self, self.settings.useOPGG, let game, self.session === game else { return }
             self.setBaseBuild(build, for: game)
             if self.snapshot != nil { self.recompute(game) }
