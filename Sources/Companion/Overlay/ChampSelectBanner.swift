@@ -122,20 +122,21 @@ private struct ItemSetRow: View {
     let build: BaseBuild
 
     var body: some View {
-        let status = model.shownApplyState
+        let status = model.shownFeedback
+        let saved = status == .items(.applied)
         HStack(spacing: 8) {
             Text(build.source == .template ? "Built-in" : "OP.GG").leagueLabel(color: LeagueTheme.gold)
             ForEach(Array(build.core.prefix(5).enumerated()), id: \.offset) { _, id in
                 ItemIcon(url: model.itemIconURL(id), size: 24, frameColor: LeagueTheme.gold)
                     .help(model.coordinator.itemCatalog?.item(id)?.name ?? "")
             }
-            Button(status == .applied ? "Items saved" : status == .applying ? "Saving…" : "Apply items") {
+            Button(saved ? "Items saved" : status == .applyingItems ? "Saving…" : "Apply items") {
                 model.applyItems()
             }
-            .buttonStyle(SmallLeagueButtonStyle(done: status == .applied))
-            .disabled(status == .applying)
+            .buttonStyle(SmallLeagueButtonStyle(done: saved))
+            .disabled(model.applyingDraft)
             .help("Save the ganksense item set. Keeps your runes and spells.")
-            if case let .failed(message) = status {
+            if let status, status.itemsOnly, !saved, let message = status.message {
                 Text(message).font(LeagueTheme.body(11)).foregroundStyle(LeagueTheme.gold).lineLimit(2)
             }
         }
@@ -150,9 +151,7 @@ private struct SlimBanner: View {
 
     private var advisor: ChampSelectAdvisor { model.coordinator.advisor }
 
-    private var status: AppModel.RuneApplyStatus.State? {
-        model.shownApplyState
-    }
+    private var status: LoadoutFeedback? { model.shownFeedback }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -167,8 +166,11 @@ private struct SlimBanner: View {
                 ItemSetRow(model: model, build: build)
             }
             Spacer(minLength: 8)
-            if case let .failed(message) = status, model.shownRunes != nil {
-                Text(message).font(LeagueTheme.body(11)).foregroundStyle(LeagueTheme.gold).lineLimit(2).help(message)
+            if let status, !status.loadoutApplied, let message = status.message,
+               model.shownRunes != nil, advisor.advice != nil {
+                Text(message).font(LeagueTheme.body(11))
+                    .foregroundStyle(status.succeeded ? LeagueTheme.teal : LeagueTheme.gold)
+                    .lineLimit(2).help(message)
             } else {
                 ViewThatFits(in: .horizontal) {
                     trailing(record: true)
@@ -206,9 +208,9 @@ private struct SlimBanner: View {
                     ItemIcon(url: model.itemIconURL(id), size: 24, frameColor: LeagueTheme.gold)
                 }
             }
-            Button(status == .applied ? "Applied" : status == .applying ? "Applying…" : "Apply") { model.applyLoadout() }
-                .buttonStyle(SmallLeagueButtonStyle(done: status == .applied))
-                .disabled(status == .applying)
+            Button(status?.loadoutApplied == true ? "Applied" : status == .applyingLoadout ? "Applying…" : "Apply") { model.applyLoadout() }
+                .buttonStyle(SmallLeagueButtonStyle(done: status?.loadoutApplied == true))
+                .disabled(model.applyingDraft)
                 .padding(.leading, 6)
                 .help("Apply runes, spells and the ganksense item set")
         }
@@ -385,9 +387,7 @@ private struct RunesColumn: View {
     let core: [Int]
     let coreNames: [String]
 
-    private var status: AppModel.RuneApplyStatus.State? {
-        model.shownApplyState
-    }
+    private var status: LoadoutFeedback? { model.shownFeedback }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -396,11 +396,11 @@ private struct RunesColumn: View {
                     SourcePicker(matchup: Binding(get: { model.preferMatchupRunes }, set: { model.preferMatchupRunes = $0 }),
                                  opponent: opponent)
                 }
-                Button(status == .applied ? "Applied" : status == .applying ? "Applying…" : "Apply") {
+                Button(status?.loadoutApplied == true ? "Applied" : status == .applyingLoadout ? "Applying…" : "Apply") {
                     model.applyLoadout()
                 }
-                .buttonStyle(SmallLeagueButtonStyle(done: status == .applied))
-                .disabled(status == .applying)
+                .buttonStyle(SmallLeagueButtonStyle(done: status?.loadoutApplied == true))
+                .disabled(model.applyingDraft)
                 .help("Apply runes, spells and the ganksense item set")
                 .alignmentGuide(.capCenter) { $0[VerticalAlignment.center] }
             }
@@ -412,8 +412,9 @@ private struct RunesColumn: View {
                 Text("The active rune page differs from this recommendation.")
                     .font(LeagueTheme.body(11, .medium)).foregroundStyle(LeagueTheme.gold)
             }
-            if let note = Self.note(status) {
-                Text(note.text).font(LeagueTheme.body(11, .medium)).foregroundStyle(note.color)
+            if let status, let message = status.message {
+                Text(message).font(LeagueTheme.body(11, .medium))
+                    .foregroundStyle(status.succeeded ? LeagueTheme.teal : LeagueTheme.gold)
                     .fixedSize(horizontal: false, vertical: true)
             }
             ViewThatFits(in: .horizontal) {
@@ -515,16 +516,6 @@ private struct RunesColumn: View {
         if !core.isEmpty { parts.append("Core " + coreNames.joined(separator: ", ")) }
         if !advice.skillMax.isEmpty { parts.append("Max " + advice.skillMax.joined(separator: " then ")) }
         return parts.joined(separator: ". ")
-    }
-
-    private struct Note { let text: String; let color: Color }
-
-    private static func note(_ state: AppModel.RuneApplyStatus.State?) -> Note? {
-        switch state {
-        case .applied: Note(text: "Runes, spells and items applied", color: LeagueTheme.teal)
-        case .failed(let reason): Note(text: reason, color: LeagueTheme.gold)
-        case .applying, nil: nil
-        }
     }
 
 }
