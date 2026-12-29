@@ -81,6 +81,8 @@ final class CompanionDisplayController {
             tracking = nil
             window?.orderOut(nil)
             dismissed = false
+            model.overlayDiagnostics.record(.second, c.settings.companionDisplay.isEmpty ?
+                "Disabled in Overlay settings" : "Waiting for draft, a game or TFT")
             return
         }
         place()
@@ -96,7 +98,12 @@ final class CompanionDisplayController {
     private func place() {
         let c = model.coordinator
         let screens = NSScreen.screens
-        guard running, !dismissed, screens.count > 1, eligible(c) else { window?.orderOut(nil); return }
+        guard running, eligible(c) else { window?.orderOut(nil); return }
+        guard !dismissed, screens.count > 1 else {
+            window?.orderOut(nil)
+            model.overlayDiagnostics.record(.second, dismissed ? "Dismissed" : "No second display connected")
+            return
+        }
         let inGame = c.tft.active ? c.tft.phase == .inProgress : c.phase == .inGame
         let tftPID = c.tft.active ? NSRunningApplication.runningApplications(
             withBundleIdentifier: "com.riotgames.league.teamfighttactics").first?.processIdentifier : nil
@@ -106,16 +113,26 @@ final class CompanionDisplayController {
         }
         guard let id = CompanionDisplay.target(c.settings.companionDisplay, screens: screens.compactMap(\.companionID),
                                                league: league),
-              let target = screens.first(where: { $0.companionID == id }) else { window?.orderOut(nil); return }
+              let target = screens.first(where: { $0.companionID == id }) else {
+            window?.orderOut(nil)
+            model.overlayDiagnostics.record(.second, league == nil ? "Cannot locate the League display" :
+                "Selected display unavailable or in use by League")
+            return
+        }
         let panel = window ?? makePanel()
         if panel.isVisible, panel.screen?.companionID == id { return }
         let area = target.visibleFrame.insetBy(dx: 12, dy: 12)
         let width = min(area.width, 860)
         let height = min(area.height, 720)
-        guard width >= 600, height >= 360 else { panel.orderOut(nil); return }
+        guard width >= 600, height >= 360 else {
+            panel.orderOut(nil)
+            model.overlayDiagnostics.record(.second, "Display area too small")
+            return
+        }
         panel.setFrame(NSRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height),
                        display: true)
         panel.orderFrontRegardless()
+        model.overlayDiagnostics.record(.second, "Shown on a separate display")
     }
 
     private func makePanel() -> NSPanel {

@@ -75,7 +75,12 @@ final class OverlayController {
     func showPreview(persistent: Bool, aram: Bool = false, moment: OverlayMoment = .tab) {
         previewTask?.cancel()
         previewTask = Task { [weak self] in
-            guard let data = await PreviewData.overlay(), let self, !Task.isCancelled else { return }
+            let sample = await PreviewData.overlay()
+            guard let self, !Task.isCancelled else { return }
+            guard let data = sample else {
+                self.model.overlayDiagnostics.record(.game, "Preview unavailable · Missing sample data")
+                return
+            }
             guard persistent || self.coordinator.phase != .inGame else { return }
             self.previewARAM = aram || Self.aramDemo
             self.previewMoment = moment
@@ -184,12 +189,24 @@ final class OverlayController {
             detectTriggers(content: content)
             set(\.content, content)
             // Keep the original alert deadlines and trigger history. Returning to League must not replay old alerts.
-            guard !background else { return }
+            guard !background else {
+                model.overlayDiagnostics.record(.game, "Hidden · League is in the background")
+                return
+            }
             show(reason: "live")
             refreshActive()
         } else {
             hide()
             resetEdges()
+            let reason: String
+            if !settings.overlayEnabled { reason = "Disabled in Overlay settings" }
+            else if c.tft.active { reason = "TFT session · League cards are off" }
+            else if c.waitingForPlayer { reason = "Waiting for a unique player identity" }
+            else if c.phase != .inGame { reason = "Waiting for a League game" }
+            else if c.snapshot != nil { reason = "Waiting for the game clock" }
+            else if c.liveStatus == .connected { reason = "Unsupported game mode" }
+            else { reason = "Waiting for live game data" }
+            model.overlayDiagnostics.record(.game, reason)
         }
     }
 
@@ -301,6 +318,14 @@ final class OverlayController {
     /// is up; when it fades out the rows stay until the fade is over, and when it fades in they are already there.
     private func refreshActive() {
         guard shown else { return }
+        defer {
+            let cards = state.visibleCards
+            let visible = (panel.isVisible && !state.rails.main.frame.isEmpty)
+                || (otherPanel.isVisible && !state.rails.opposite.frame.isEmpty)
+            model.overlayDiagnostics.record(.game, OverlayDiagnostics.game(
+                moment: state.moment, preset: state.preset, cards: cards, active: state.active,
+                onScreen: visible, preview: preview != .off, tabEnabled: coordinator.settings.showWhileHoldingTab))
+        }
         let game = coordinator.snapshot
         let moment = preview != .off ? previewMoment : OverlayMoment.resolve(
             tab: tabHeld, dead: game?.me?.isDead == true,
@@ -436,6 +461,11 @@ final class OverlayController {
                 .init(role: .mid, diff: 350, isMe: true), .init(role: .adc, diff: 80, isMe: false),
                 .init(role: .support, diff: 620, isMe: false)]))
         content.insights = MatchInsights(p.snapshot, previewDeath: previewMoment == .dead)
+        content.spells = p.spells
+        if !previewARAM {
+            content.pace = p.pace
+            content.tip = p.tip
+        }
         Self.applyDebugVariant(to: &content)
         if previewARAM { Self.applyAramPreview(to: &content) }
         else { content.timers = [.init(label: "Blue pickup", seconds: 32, pickup: true),

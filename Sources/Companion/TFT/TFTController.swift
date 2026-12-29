@@ -88,6 +88,8 @@ final class TFTController {
     private var window: NSWindow?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var active = false
+    private var previewTask: Task<Void, Never>?
+    private var previewPanel: TFTPinPanel?
     private var positionTask: Task<Void, Never>?
 
     init(model: AppModel) {
@@ -97,6 +99,7 @@ final class TFTController {
     func start() {
         guard !active else { return }
         active = true
+        model.previewTFTPin = { [weak self] in self?.showSample() }
         let host = NSHostingView(rootView: TFTPinCard(reference: model.tftReference))
         host.sizingOptions = []
         host.safeAreaRegions = []
@@ -113,6 +116,39 @@ final class TFTController {
         track()
     }
 
+    private func showSample() {
+        let c = model.coordinator
+        guard active, !c.tft.active, c.phase != .inGame, c.phase != .client(.champSelect),
+              let area = NSScreen.main?.visibleFrame else { return }
+        endSample()
+        let example = TFTReference()
+        example.setPin("Preview · Infinity Edge\nB.F. Sword + Sparring Gloves")
+        let sample = TFTPinPanel()
+        sample.contentView = NSHostingView(rootView: TFTPinCard(reference: example))
+        sample.setFrame(pinFrame(area), display: true)
+        sample.orderFrontRegardless()
+        previewPanel = sample
+        model.overlayDiagnostics.record(.tft, "Preview · Sample recipe")
+        previewTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            self?.endSample()
+            self?.refresh()
+        }
+    }
+
+    private func endSample() {
+        previewTask?.cancel()
+        previewTask = nil
+        previewPanel?.orderOut(nil)
+        previewPanel = nil
+    }
+
+    private func pinFrame(_ area: NSRect) -> NSRect {
+        let size = NSSize(width: 254, height: 156)
+        let x = model.tftReference.rightEdge ? area.maxX - size.width - 18 : area.minX + 18
+        return NSRect(x: x, y: area.midY - size.height / 2, width: size.width, height: size.height)
+    }
+
     private func observe(_ center: NotificationCenter, _ name: Notification.Name) {
         let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
@@ -122,6 +158,8 @@ final class TFTController {
 
     func stop() {
         active = false
+        model.previewTFTPin = nil
+        endSample()
         model.tftReference.stop()
         positionTask?.cancel()
         positionTask = nil
@@ -134,6 +172,7 @@ final class TFTController {
         guard active else { return }
         withObservationTracking {
             _ = model.coordinator.tft
+            _ = model.coordinator.phase
             _ = model.tftReference.enabled
             _ = model.tftReference.pin
             _ = model.tftReference.rightEdge
@@ -145,6 +184,11 @@ final class TFTController {
 
     private func refresh() {
         let reference = model.tftReference
+        if previewPanel != nil {
+            let c = model.coordinator
+            if !c.tft.active && c.phase != .inGame && c.phase != .client(.champSelect) { return }
+            endSample()
+        }
         guard active, let app = NSWorkspace.shared.frontmostApplication, !app.isTerminated,
               model.coordinator.tft.showReference(frontmostID: app.bundleIdentifier,
                                                    enabled: reference.enabled, hasPin: !reference.pin.isEmpty)
@@ -152,6 +196,9 @@ final class TFTController {
             positionTask?.cancel()
             positionTask = nil
             panel.orderOut(nil)
+            let reason = reference.pin.isEmpty ? "Choose a note or plan to pin" :
+                (!reference.enabled ? "Show pin in TFT is off" : "Waiting for a foreground TFT game")
+            model.overlayDiagnostics.record(.tft, reason)
             return
         }
         // While a pin is armed in the foreground game, follow moves and delayed window creation.
@@ -166,13 +213,13 @@ final class TFTController {
         }
         guard let area = GameScreen.gameArea(processID: app.processIdentifier)?.visible else {
             panel.orderOut(nil)
+            model.overlayDiagnostics.record(.tft, "Hidden · TFT window unavailable")
             return
         }
-        let size = NSSize(width: 254, height: 156)
-        let x = reference.rightEdge ? area.maxX - size.width - 18 : area.minX + 18
-        let frame = NSRect(x: x, y: area.midY - size.height / 2, width: size.width, height: size.height)
+        let frame = pinFrame(area)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         if !panel.isVisible { panel.orderFrontRegardless() }
+        model.overlayDiagnostics.record(.tft, "Shown in a foreground TFT game")
     }
 
     func show() {
