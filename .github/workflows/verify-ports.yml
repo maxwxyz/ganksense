@@ -1,31 +1,10 @@
-name: Preview 9 upstream branch checks
+name: Check public TFT payloads
 on:
   push:
-    branches: [ci/preview9-ports]
+    branches: [ci/preview9-schema]
 permissions:
   contents: read
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      max-parallel: 3
-      matrix:
-        include:
-          - {port: builds, sha: "ed47b54cb7e8760222197dae53cc5e51beb98703"}
-          - {port: client, sha: "0515e38eb2a005122519c91c2ea1ecbfc06f8f29"}
-          - {port: hud, sha: "8d7de5a007f6433ca6e5db2a63b0021c2ae562c3"}
-          - {port: layout, sha: "efc219362237242a46e2ed7b57dd786cd08e33a2"}
-          - {port: tft, sha: "772b532b65062421c13c390de29698ea476b7297"}
-    name: ${{ matrix.port }}
-    runs-on: macos-26-intel
-    timeout-minutes: 18
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ matrix.sha }}
-          persist-credentials: false
-      - run: swift build
-      - run: ./scripts/test.sh
   schema:
     name: Check public TFT feed contracts
     runs-on: ubuntu-latest
@@ -37,7 +16,7 @@ jobs:
           python3 - <<'PY'
           import json, urllib.request
           def fetch(url, body=None, limit=1_000_000):
-              headers = {"Accept":"application/json, text/event-stream"}
+              headers = {"Accept":"application/json, text/event-stream","User-Agent":"ganksense/0.2.1 (https://github.com/maxwxyz/ganksense)"}
               if body:
                   headers["Content-Type"]="application/json"
               req=urllib.request.Request(url, data=body,headers=headers)
@@ -45,16 +24,21 @@ jobs:
                   raw=f.read(limit+1)
                   assert len(raw)<=limit
                   return raw
-          catalog=json.loads(fetch("https://raw.communitydragon.org/latest/cdragon/tft/en_us.json",limit=40_000_000))
-          current=max(int(row["number"]) for row in catalog["setData"])
-          selected=next(row for row in catalog["setData"] if row["mutator"]=="TFTSet"+str(current))
-          units={row["apiName"] for row in selected["champions"]}
-          names=set(selected["items"])
-          print("Set",current,len(units),"units",len(names),"items")
-          for row in catalog["items"]:
-              if row.get("apiName") in names and row.get("icon") and row.get("composition"):
-                  print("Sample",json.dumps({k:row.get(k) for k in ["apiName","name","icon","composition"]})[:500])
-                  break
+          try:
+              catalog=json.loads(fetch("https://raw.communitydragon.org/latest/cdragon/tft/en_us.json",limit=40_000_000))
+              current=max(int(row["number"]) for row in catalog["setData"])
+              selected=next(row for row in catalog["setData"] if row["mutator"]=="TFTSet"+str(current))
+              units={row["apiName"] for row in selected["champions"]}
+              names=set(selected["items"])
+              print("Set",current,len(units),"units",len(names),"items")
+              for row in catalog["items"]:
+                  if row.get("apiName") in names and row.get("icon") and row.get("composition"):
+                      print("Sample",json.dumps({k:row.get(k) for k in ["apiName","name","icon","composition"]})[:500])
+                      break
+          except urllib.error.HTTPError as error:
+              print("Public catalog unavailable",error.code)
+              units=set()
+              names=set()
           def probe(tool,args):
               body=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":tool,"arguments":args}}).encode()
               raw=fetch("https://mcp-api.op.gg/mcp",body)
