@@ -14,6 +14,7 @@ public struct LivePace: Equatable, Sendable {
         public let current: Int?
         public let target: Int?
         public let inFive: Int?
+        public let source: String?
         public var gap: Int? {
             guard let current, let target else { return nil }
             return current - target
@@ -23,6 +24,7 @@ public struct LivePace: Equatable, Sendable {
     public let title: String
     public let detail: String
     public let rows: [Row]
+    public var mixed: Bool { Set(rows.compactMap(\.source)).count > 1 }
 
     /// A straight training line through a full-game rate, never a measured tier percentile.
     /// Personal readings instead interpolate between recorded checkpoints in the same game.
@@ -33,57 +35,53 @@ public struct LivePace: Equatable, Sendable {
               let me = snapshot.me else { return nil }
         let role = me.position.flatMap(Role.init(livePosition:))
         let minutes = seconds / 60
-        let actualCS = me.hasCreepScore && (0...10000).contains(me.scores.creepScore) ? me.scores.creepScore : nil
-        let actualGold = FarmCheckpoint.gold(snapshot, me, catalog)
-        let actualVision = me.hasWardScore && (0...10000).contains(me.scores.wardScore)
-            ? Int(me.scores.wardScore.rounded(.down)) : nil
+        let actual = PaceSample.reading(snapshot, me: me, catalog: catalog)
+        let tier = tier.flatMap { snapshot.isSummonersRift && $0.queue == queue && $0.role == role ? $0 : nil }
+        let practice = role.flatMap { rates[$0.rawValue] }
+        let recent = snapshot.isSummonersRift ? PaceTimeline.recent(records, role: role, queue: queue) : []
         var rows = [Row]()
-        var title = "Your pace"
-        var detail = "No next-tier data for this queue and role. You can set personal practice rates below."
-        var cs: Double?, gold: Double?, vision: Double?
-        if snapshot.isSummonersRift, let tier, tier.queue == queue, tier.role == role,
-           tier.cs != nil || tier.gold != nil || tier.vision != nil {
-            title = "\(tier.tier.capitalized) \(tier.role.rawValue.uppercased()) · linear pace"
-            detail = (tier.sampleSize == nil ? "League averages · " : "Solo sample · ") + tier.label
-            cs = tier.cs
-            gold = tier.gold
-            vision = tier.vision
-        } else if let role, let practice = rates[role.rawValue],
-                  (0.5...20).contains(practice.cs) || (25...1500).contains(practice.gold) {
-            title = "Practice · \(role.rawValue.uppercased())"
-            detail = "Your own per-minute goals. No next-tier rates available."
-            cs = (0.5...20).contains(practice.cs) ? practice.cs : nil
-            gold = (25...1500).contains(practice.gold) ? Double(practice.gold) : nil
-        } else if let queue, snapshot.isSummonersRift, let role, (300...1200).contains(seconds) {
-            let recent = records.reversed().filter { $0.queueID == queue && $0.role == role && !$0.isVoid }.prefix(20)
-            let pairs = recent.compactMap { record -> (Double, Double)? in
-                guard let cs = PersonalPace.reading(record, time: seconds, gold: false),
-                      let gold = PersonalPace.reading(record, time: seconds, gold: true) else { return nil }
-                guard (0...10000).contains(cs), (0...1_000_000).contains(gold) else { return nil }
-                return (cs, gold)
+        var hasTier = false, hasPractice = false
+        var counts = Set<Int>()
+        for metric in PaceMetric.allCases {
+            var target: Int?, inFive: Int?, source: String?
+            if let tier, let rate = metric.rate(in: tier) {
+                target = Int((minutes * rate).rounded())
+                inFive = Int(((minutes + 5) * rate).rounded())
+                source = tier.sampleSize.map { "Sample · \($0)" } ?? tier.tier.capitalized
+                hasTier = true
+            } else if let rate = metric.rate(in: practice) {
+                target = Int((minutes * rate).rounded())
+                inFive = Int(((minutes + 5) * rate).rounded())
+                source = "Practice"
+                hasPractice = true
+            } else if let average = metric.average(recent, seconds: seconds) {
+                target = average.target
+                source = "You · \(average.count)"
+                counts.insert(average.count)
             }
-            if pairs.count >= 5 {
-                title = "Your \(role.rawValue.uppercased()) · \(pairs.count) games"
-                detail = "Your same-queue checkpoints, interpolated between recorded minutes."
-                func mean(_ values: [Double]) -> Int { Int((values.reduce(0, +) / Double(values.count)).rounded()) }
-                rows = [Row(metric: "CS", current: actualCS, target: mean(pairs.map(\.0)), inFive: nil),
-                        Row(metric: "Gold ≈", current: actualGold, target: mean(pairs.map(\.1)), inFive: nil)]
+            if actual[metric] != nil || target != nil {
+                rows.append(Row(metric: metric.rawValue, current: actual[metric], target: target,
+                                inFive: inFive, source: source))
             }
         }
-        if rows.isEmpty {
-            func append(_ name: String, _ reading: Int?, _ rate: Double?) {
-                func line(_ time: Double) -> Int? {
-                    guard let rate, (0...2500).contains(rate) else { return nil }
-                    return Int((time * rate).rounded())
-                }
-                if reading != nil || rate != nil {
-                    rows.append(Row(metric: name, current: reading, target: line(minutes), inFive: line(minutes + 5)))
-                }
-            }
-            append("CS", actualCS, cs)
-            append("Gold ≈", actualGold, gold)
-            append("Vision", actualVision, vision)
+        let title: String
+        var details = [String]()
+        let lane = role?.rawValue.uppercased() ?? ""
+        if hasTier, let tier {
+            title = hasPractice || !counts.isEmpty ? "Mixed pace · \(lane)" :
+                "\(tier.tier.capitalized) \(lane) · linear pace"
+            details.append((tier.sampleSize == nil ? "League averages · " : "Solo sample · ") + tier.label)
+        } else if hasPractice {
+            title = counts.isEmpty ? "Practice · \(lane)" : "Practice + history · \(lane)"
+        } else if let count = counts.first {
+            title = counts.count == 1 ? "Your \(lane) · \(count) games" : "Your \(lane) history"
+        } else {
+            title = "Your pace"
+            details.append("No targets available. Set practice rates below.")
         }
+        if hasPractice { details.append("Practice uses your own per-minute goals.") }
+        if !counts.isEmpty { details.append("Your same-queue history uses at least five games per stat.") }
+        let detail = details.joined(separator: " ")
         return rows.isEmpty ? nil : Self(title: title, detail: detail, rows: rows)
     }
 }

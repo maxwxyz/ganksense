@@ -28,10 +28,10 @@ final class ReviewLoader {
                 if game == nil {
                     game = await client.result(for: record, championKey: championKey)
                     guard let game, !Task.isCancelled else { continue }
-                    updated.queueID = game.queue
+                    updated.queueID = game.queue ?? record.queueID
                     updated.score = game.score ?? record.score
                     updated.role = game.role ?? record.role
-                    if updated.tierPace?.role != updated.role || updated.tierPace?.queue != game.queue {
+                    if updated.tierPace?.role != updated.role || updated.tierPace?.queue != updated.queueID {
                         updated.tierPace = nil
                     }
                     updated.win = game.win ?? record.win

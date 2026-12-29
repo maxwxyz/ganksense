@@ -8,6 +8,23 @@ struct ReviewInsights: View {
 
     var body: some View {
         let history = coordinator?.records ?? []
+        let pace = PaceTimeline.review(record, history: history)
+        let suggestions = ReviewFocus.suggestions(for: record, timeline: pace)
+        if !suggestions.isEmpty {
+            VStack(alignment: .leading, spacing: 9) {
+                Text("Practice priorities").leagueLabel()
+                ForEach(Array(suggestions.enumerated()), id: \.offset) { _, focus in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(DeathReviewView.clock(focus.seconds) + " · " + focus.observation)
+                            .font(LeagueTheme.body(13, .semibold)).foregroundStyle(LeagueTheme.gold)
+                        Text(focus.goal)
+                            .font(LeagueTheme.body(13)).foregroundStyle(LeagueTheme.text)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        if let pace { PaceChart(timeline: pace) }
         let findings = GameReview.findings(for: record, history: history)
         if !findings.isEmpty {
             VStack(alignment: .leading, spacing: 7) {
