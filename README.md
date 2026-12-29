@@ -13,7 +13,9 @@ Works in Summoner's Rift games (draft, ranked, blind, quickplay, Clash), the Pra
 </tr>
 </table>
 
-**Teamfight Tactics** is available in the same menu bar app. Open the [TFT library](docs/teamfight-tactics.md) to search offline item recipes, pin a reference or check the last confirmed finish. The overlay is opt-in and experimental.
+**Teamfight Tactics** is available in the same menu bar app. Open the [TFT planner](docs/teamfight-tactics.md) to compare a manually entered team, shop, economy, formation, items and augments. Pin a reference on the game screen, use a second monitor or check the last confirmed finish. Optional set data refresh and the overlay are experimental.
+
+Open the **display icon** in the menu bar popover for a resizable companion window. See [draft, shopping and overlay controls](docs/companion-comparison.md) and [OP.GG troubleshooting](docs/companion-comparison.md#if-opgg-appears-inactive).
 
 ## What it does
 
@@ -26,7 +28,7 @@ Works in Summoner's Rift games (draft, ranked, blind, quickplay, Clash), the Pra
 
 - **Banner above the client** with runes, items and spells. Click Apply to select the ganksense rune page, set spells and replace the ganksense item set for your champion and map. Changes you make to spells during select take priority. Set your Flash key under Settings > General.
 - **Apply items** appears when a rune recommendation is unavailable, including with built-in builds. It saves only the ganksense set. In League’s shop, open **Item Sets** and select **ganksense**. The app cannot change which shop tab League opens or buy items for you.
-- **Draft steps** show three available ban ideas, up to five familiar picks with your local matchup record and likely team damage mix, then the final build and a warning if the active rune page differs. OP.GG rates show the sample size and the patch used for the build cache. Under 150 games, or five for personal records, the banner marks the sample as small.
+- **Draft steps** show up to three filtered ban ideas, up to five familiar picks with your local matchup record and likely team damage mix, then the final build and a warning if the active rune page differs. OP.GG rates show the sample size and the patch used for the build cache. Under 150 games, or five for personal records, the banner marks the sample as small. Without a sample you may see role examples. Select a revealed opponent in the companion window to compare matchup runes when available.
 - **ARAM** uses Howling Abyss builds and spells, with your bench champions’ records in the last 20 client matches. It never swaps champions.
 - **Blind pick** estimates the champion’s most played lane from OP.GG role samples, falling back to champion class. Choose another role in the full banner.
 - **Swiftplay** offers Prepare runes for each lobby pick in the menu bar. This saves two separate pages as needed. Choose each saved page in its lobby slot yourself.
@@ -41,7 +43,10 @@ Works in Summoner's Rift games (draft, ranked, blind, quickplay, Clash), the Pra
 The overlay is hidden by default. It appears when something important happens, while you are dead, or while you hold **Tab**. It can show:
 
 - **While dead**, see respawn seconds, spendable gold, CS/min, kill participation, players alive and the last confirmed killer when available. Hold **Tab** to see more. Check **Settings → Status** if nothing appears. Try Borderless mode if fullscreen hides overlays.
-- **Second screen** is optional under **Settings → Overlay → Second display**. Select **Automatic** or a specific display. It shows champ select and live stats independently of the in-game overlay, and hides if it cannot identify a separate display.
+- **Live pace** on Tab compares CS, estimated gold and vision with available targets. **Settings → Overlay → Keep pace visible in lane** keeps it on screen. Enable **Keep coaching tips visible** for a contextual reminder during play.
+- **Purchase queue** in the companion window lets you put a suggested item first and track purchases. This is separate from applying shop sets in draft.
+- **Enemy spells** on Tab and in the companion window show equipped spells only. The client does not supply reliable enemy cast times.
+- **Second screen** is optional under **Settings → Overlay → Second display**. Select **Automatic** or a specific display. It shows champ select, live stats or a TFT plan independently of the in-game overlay, and hides if it cannot identify a separate display.
 - **Buff timers** use the game clock. Mark a shared drop or pickup yourself in the menu bar, or enable **Buff shortcuts**. [Controls and timing assumptions](docs/game-progress.md#buffs-and-objectives)
 - **Next item to buy.** The advice changes when the enemy team builds new items.
 - **Enemy damage mix** (AD or AP) and **item gold lead** by lane.
@@ -94,7 +99,7 @@ curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/inst
 
 The installer checks the latest public release on **maxwxyz/ganksense**, including prereleases. It verifies the ZIP checksum, app identity and signature before replacing an existing copy. Updates keep your data. The app offers a daily update check in **Settings → General**. It never installs updates automatically.
 
-Choose whether to use OP.GG in **Settings → Status**. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md).
+Choose whether to use OP.GG in **Settings → General → Builds**. **Settings → Status → Test OP.GG** checks the connection and item response. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md).
 
 ### Uninstall
 
@@ -120,6 +125,7 @@ ganksense only uses Riot's official local APIs and public static data. It does n
 
 - **Local data** in `~/Library/Application Support/ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates, gold earned, crowd control, vision score, aggregate pace comparisons and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
 - **Riot:** public item and champion data from `ddragon.leagueoflegends.com`.
+- **TFT** plans stay in memory until you quit. Optional **Set data → Refresh** and **Daily until quit** download public data from CommunityDragon without sending your plan.
 - **GitHub** provides the latest public release information once a day. The request contains no data about you or your games, though like any web request it shows your IP address. You can turn it off with "Check for updates" in Settings > General.
 - **OP.GG** (only with "Use OP.GG builds" on): your champion, role and game mode for builds; the lane opponent for matchup tips; the ARAM augment list. When you open a player's row on the scout card, that player's Riot ID and region are sent once to load their champion pool. Nothing from OP.GG is cached under a player's name.
 - **League client:** the app reads your lobby, champ select and match history from the local client. It writes to the client only to accept a match (if auto-accept is on) and to apply a rune page, spells and an item set on click. Item sets are saved as a collection. The app preserves other sets, checks for concurrent edits and verifies the result. A custom set named ganksense blocks import.

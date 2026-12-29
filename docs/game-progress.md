@@ -44,7 +44,13 @@ Pickup reminders stay visible in play. Tab, the death screen and the companion w
 
 ## Ranked comparisons
 
-The live overlay shows your CS rate. From minute three on, it can show the full-game CS rate for the next tier or the difference against a uniquely identified lane opponent. A full-game rate is a reference, especially early in a match. Your current wallet and equipped item values differ from total gold earned.
+Hold **Tab** or enable **Settings → Overlay → Keep pace visible in lane** to see current CS, estimated gold and vision alongside the available targets. Open the **display icon** in the popover for the comparison source and a five-minute lookahead. A gap of −12 CS means 12 below the current target. From minute three the match overview can also show the next tier’s CS rate or the difference against one confirmed lane opponent.
+
+**Linear pace** multiplies a full-game per-minute rate by the current game time. For example, 8 CS per minute gives 100 CS at 12:30 and 140 CS five minutes later. This is a training line. It cannot tell you the measured average at 12:30, especially before the first waves arrive. A tier means Silver to Gold, for example. It does not mean Silver IV to Silver III.
+
+Gold here estimates the wallet plus equipped item value. Starting gold, consumables, sales and free upgrades can distort the gap to a gold-earned rate. The post-game report uses the client's gold earned and CC time when available. The live feed does not supply total crowd control time.
+
+If tier rates are unavailable, set per-role practice rates in the companion window. Leave both at zero for your own role and queue history. That comparison requires five usable games within the last 20 in the same role and queue. It interpolates recorded CS and estimated gold between minutes 5 and 20 only. Without a reference you still see current readings.
 
 The review compares per-minute CS, gold earned, seconds spent crowd-controlling other champions and vision score when the client supplies them. A negative ten-minute gap is how far your pace fell short over ten minutes. The review suggests a practice focus based on the largest relative gap. It avoids encouraging support players to farm. Outcomes depend on your champion and game circumstances.
 
