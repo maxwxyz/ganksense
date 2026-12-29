@@ -94,9 +94,19 @@ jobs:
                               tab.onShopChange?()
                               precondition(state.moment == .alive)
                               print("Verified return to in-lane mode after shop dismissal")
-                              tabHeld = true
-                              refreshActive()
+                              precondition(state.visibleCards.contains(.jungler) && state.content.jungler != nil)
+                              print("Verified the persistent enemy jungle row without holding Tab")
+                              tab.onChange?(true)
                               try? await Task.sleep(for: .milliseconds(650))
+                              guard model.companionTabHeld,
+                                    let board = NSApp.windows.first(where: { $0.title == "GankSense" && $0.isVisible })?.contentView,
+                                    let capture = board.bitmapImageRepForCachingDisplay(in: board.bounds)
+                              else { fatalError("Missing second-screen scoreboard") }
+                              board.layoutSubtreeIfNeeded()
+                              board.cacheDisplay(in: board.bounds, to: capture)
+                              guard let png = capture.representation(using: .png, properties: [:]) else { fatalError("Capture failed") }
+                              try? png.write(to: URL(fileURLWithPath: "Teams.png"))
+                              print("Verified the shared Tab hold and captured the compact team scoreboard")
                               guard let screen = panel.screen, let left = otherPanel.screen,
                                     screen == left, panel.frame.midX > screen.frame.midX,
                                     otherPanel.frame.midX < screen.frame.midX, state.moment == .tab,
@@ -125,8 +135,9 @@ jobs:
                               print("Verified 4:00 pickup on the previously idle Tab card")
                               coordinator.markBuff(.blue, .clear)
                               tap(insight, .insights)
-                              tabHeld = false
-                              refreshActive()
+                              tab.onChange?(false)
+                              precondition(!model.companionTabHeld)
+                              print("Verified release of the companion scoreboard")
                               precondition(state.temporaryPin == .insights && state.visibleCards.contains(.insights))
                               print("Verified a card remains pinned after Tab release")
                               state.temporaryPin = nil
@@ -170,4 +181,5 @@ jobs:
           path: |
             Settings.png
             GankSense.png
+            Teams.png
             Teamfight Tactics.png
