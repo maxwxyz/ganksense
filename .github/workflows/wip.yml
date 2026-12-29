@@ -1,0 +1,20 @@
+name: WIP check
+on:
+  push:
+    branches: ['wip/**']
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: |
+          set +e
+          swift --version > log.txt 2>&1
+          swift build --build-tests >> log.txt 2>&1; code=$?
+          if [ $code = 0 ]; then swift test --skip-build >> log.txt 2>&1; code=$?; fi
+          out=$(grep -E 'error:|warning:|Swift version|Test run with|✘|Build complete' log.txt | sort -u | head -80 | cut -c1-400 | sed 's/%/%25/g' | tr '\n' '~' | sed 's/~/%0A/g')
+          echo "::notice title=result $code::$out"
+          exit $code
