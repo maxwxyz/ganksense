@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Exercise panel visibility and shopping with the bundled game replay
+      - name: Prepare the test-only window and game replay
         shell: bash
         run: |
           set -euo pipefail
@@ -139,19 +139,6 @@ jobs:
                                         timeline.series.contains(where: { $0.metric == .cs && !$0.actual.isEmpty }),
                                         !model.overlayDiagnostics.report.isEmpty else { fatalError("Missing timeline or overlay report") }
                                   print("Verified minute data, Settings, both companion windows and the offline TFT roster")
-                              let symbols = TFTRecipeBook.all.map(\.name) + TFTComponent.allCases.map(\.name)
-                              let unknown = symbols.filter { NSImage(systemSymbolName: TFTItemArt.symbol($0), accessibilityDescription: nil) == nil }
-                              print("TFT item symbols unavailable: \(unknown)")
-                              let grid = NSHostingView(rootView: TFTCraftingGrid(selectedID: .constant("Infinity Edge"))
-                                  .frame(width: 720, height: 565).background(Color(nsColor: .windowBackgroundColor)))
-                              let library = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 565),
-                                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-                              library.contentView = grid
-                              library.orderFrontRegardless()
-                              try? await Task.sleep(for: .milliseconds(260))
-                              captureHUD(library, as: "TFTGrid")
-                              library.orderOut(nil)
-                              print("Verified TFT crafting grid with \(symbols.count) item and component labels")
                               checkedWindows = true
                           }
                           if !checkedShop, time >= 480, time <= 750, state.content.suggestion != nil {
@@ -303,6 +290,23 @@ jobs:
                           }
                           if time == 830, checkedWindows, checkedShop, first, respawn, card.respawnSeconds == 24, state.content.suggestion == nil {
                               print("Verified respawn and a second visible death panel with a full build and no purchase")
+                              let symbols = TFTRecipeBook.all.map(\.name) + TFTComponent.allCases.map(\.name)
+                              let unknown = symbols.filter { NSImage(systemSymbolName: TFTItemArt.symbol($0), accessibilityDescription: nil) == nil }
+                              print("TFT item symbols unavailable: \(unknown)")
+                              let grid = NSHostingView(rootView: TFTCraftingGrid(selectedID: .constant("Infinity Edge"))
+                                  .frame(width: 720, height: 565).background(Color(nsColor: .windowBackgroundColor)))
+                              let library = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 565),
+                                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                              grid.sizingOptions = []
+                              let container = NSView(frame: CGRect(x: 0, y: 0, width: 720, height: 565))
+                              grid.frame = container.bounds
+                              container.addSubview(grid)
+                              library.contentView = container
+                              library.orderFrontRegardless()
+                              try? await Task.sleep(for: .milliseconds(260))
+                              captureHUD(library, as: "TFTGrid")
+                              library.orderOut(nil)
+                              print("Verified TFT crafting grid with \(symbols.count) item and component labels")
                               exit(0)
                           }
                       }
@@ -312,8 +316,16 @@ jobs:
               }
           }
           SWIFT
-          ./scripts/bundle.sh debug
-          dist/ganksense.app/Contents/MacOS/ganksense --demo --settings-preview status
+      - name: Build test app with the replay
+        timeout-minutes: 14
+        run: ./scripts/bundle.sh debug
+      - name: Exercise the HUD transitions and render the TFT grid
+        timeout-minutes: 3
+        run: |
+          python3 - <<'PY'
+          import subprocess
+          subprocess.run(["dist/ganksense.app/Contents/MacOS/ganksense","--demo","--settings-preview","status"],timeout=125,check=True)
+          PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
