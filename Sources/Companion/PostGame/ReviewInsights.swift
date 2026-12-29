@@ -29,12 +29,14 @@ struct ReviewInsights: View {
                         Text("Metric").gridColumnAlignment(.leading)
                         Text("You")
                         Text("Reference")
+                        Text("Gap / 10 min")
                     }.foregroundStyle(LeagueTheme.muted)
                     ForEach(report.rows, id: \.name) { row in
                         GridRow {
                             Text(row.name)
                             Text(row.current)
                             Text(row.target ?? "—")
+                            Text(row.gap ?? "—")
                         }
                     }
                 }

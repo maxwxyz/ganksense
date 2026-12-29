@@ -60,6 +60,13 @@ public struct MatchSummary: Codable, Sendable, Equatable {
     public var championKey: Int
     public var remake: Bool
 
+    // Only used to form an anonymous role sample during scouting. Excluded from Codable.
+    var sampleRole: Role?
+    var sampleScore: Scoreline?
+    private enum CodingKeys: String, CodingKey {
+        case gameId, start, durationSec, queueId, win, championKey, remake
+    }
+
     public init(gameId: Int, start: Date, durationSec: Int, queueId: Int, win: Bool, championKey: Int, remake: Bool) {
         self.gameId = gameId
         self.start = start

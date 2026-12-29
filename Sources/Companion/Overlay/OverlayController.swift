@@ -116,10 +116,10 @@ final class OverlayController {
         let settings = c.settings
 
         if preview == .timed, c.phase == .inGame { endTimedPreview() }
-        let liveVisible = c.phase == .inGame && c.snapshot?.hasLiveFeatures == true
-            && (c.snapshot?.gameData?.gameTime ?? 0) > 0 && settings.overlayEnabled
+        let running = c.phase == .inGame && TabGate.isActiveSnapshot(c.snapshot)
+        let liveVisible = running && settings.overlayEnabled
         // A game can switch to fullscreen without a fresh workspace activation notification.
-        if liveVisible { tab.syncFrontmost() }
+        if running { tab.syncFrontmost() }
         let background = liveVisible && OverlayVisibility.isBackgroundGame(
             gameFrontmost: tab.gameFrontmost, preview: preview != .off, demo: model.isDemo)
         if background, shown {
@@ -130,10 +130,11 @@ final class OverlayController {
         }
         // hold-tab only during a running game with league in front; otherwise the timer is stopped and tab ignored.
         let buffs = settings.buffShortcuts && c.snapshot?.isHowlingAbyss == false && c.liveStatus == .connected
-        tab.setActive(preview == .off && liveVisible && TabGate.isActive(
+        let tabEnabled = settings.overlayEnabled && settings.showWhileHoldingTab
+        tab.setActive(preview == .off && running && TabGate.isActive(
             phase: c.phase, hasActiveSnapshot: TabGate.isActiveSnapshot(c.snapshot),
-            gameFrontmost: tab.gameFrontmost, enabled: settings.showWhileHoldingTab || buffs),
-            tab: settings.showWhileHoldingTab, buffs: buffs)
+            gameFrontmost: tab.gameFrontmost, enabled: tabEnabled || buffs),
+            tab: tabEnabled, buffs: buffs)
 
         if preview != .off, var previewContent {
             if !settings.showJunglerLine { previewContent.jungler = nil }
@@ -147,7 +148,7 @@ final class OverlayController {
                 suggestion: snapshot.me?.isDead == true ? c.suggestion : c.suggestion?.quantizedForDisplay(),
                 nextIconURL: c.suggestion.flatMap { model.itemIconURL($0.next.id) },
                 thenIconURL: c.suggestion?.then.flatMap { model.itemIconURL($0.id) },
-                adShare: c.threat.map { ($0.adShare * 100).rounded() / 100 },
+                adShare: snapshot.enemies.isEmpty ? nil : c.threat.map { ($0.adShare * 100).rounded() / 100 },
                 spike: c.spikeAlerts.first,
                 jungler: c.jungler,
                 augments: snapshot.isHowlingAbyss ? c.augments : [],
@@ -166,6 +167,10 @@ final class OverlayController {
                 if let build = c.baseBuild {
                     content.source = (build.source == .opgg ? "OP.GG" : "Built-in") + " · " + build.patch
                 }
+            }
+            if c.suggestion == nil {
+                if c.itemCatalog == nil { content.shopping = ["Loading the item catalog"] }
+                else { content.shopping = ["No further purchase in this build"] }
             }
             content.insights = MatchInsights(snapshot)
             content.liveComparison = c.liveComparison

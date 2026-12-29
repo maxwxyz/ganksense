@@ -53,9 +53,9 @@ struct SetupStatusView: View {
                      : coordinator.liveStatus.rawValue)
             }
             RowDivider()
-            SettingRow(title: "Overlay", hint: windowFound ? "Game window found" : "Game window not found") {
+            SettingRow(title: "Overlay", hint: overlayHint) {
                 Button("Show for 5 s") { model.showOverlayPreview?() }
-                    .disabled(model.showOverlayPreview == nil)
+                    .disabled(model.showOverlayPreview == nil || coordinator.phase == .inGame)
             }
             RowDivider()
             SettingRow(title: "OP.GG") {
@@ -86,6 +86,18 @@ struct SetupStatusView: View {
             }
         }
         .task { await refresh() }
+    }
+
+    private var overlayHint: String {
+        if !coordinator.settings.overlayEnabled { return "Disabled in Overlay settings" }
+        if coordinator.phase == .inGame {
+            if coordinator.waitingForPlayer { return "Waiting for League to identify your champion" }
+            if coordinator.liveStatus != .connected { return "Waiting for live game data" }
+            if coordinator.snapshot?.hasLiveFeatures != true { return "Unsupported game mode" }
+            if !coordinator.gameClockRunning { return "Waiting for the game clock" }
+            return "Return to League to see cards. Try Borderless if fullscreen hides them."
+        }
+        return windowFound ? "Game window found" : "Game window not found"
     }
 
     private func finish(useOnline: Bool) {

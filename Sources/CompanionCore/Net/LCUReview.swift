@@ -72,16 +72,18 @@ extension LCUClient: PostGameSource {
     }
 
     static func scoreline(_ stats: Object) -> Scoreline? {
-        guard let kills = (stats["CHAMPIONS_KILLED"] ?? stats["kills"]) as? Int,
-              let deaths = (stats["NUM_DEATHS"] ?? stats["deaths"]) as? Int,
-              let assists = (stats["ASSISTS"] ?? stats["assists"]) as? Int,
-              let minions = (stats["MINIONS_KILLED"] ?? stats["totalMinionsKilled"]) as? Int else { return nil }
-        let jungle = (stats["NEUTRAL_MINIONS_KILLED"] ?? stats["neutralMinionsKilled"]) as? Int ?? 0
-        guard [kills, deaths, assists, minions, jungle].allSatisfy({ (0...10000).contains($0) }) else { return nil }
         func count(_ first: String, _ second: String) -> Int? {
-            guard let value = (stats[first] ?? stats[second]) as? Int, (0...1_000_000).contains(value) else { return nil }
+            let raw = stats[first] ?? stats[second]
+            if let number = raw as? NSNumber, String(cString: number.objCType) == "c" { return nil }
+            guard let value = raw as? Int ?? (raw as? String).flatMap(Int.init),
+                  (0...1_000_000).contains(value) else { return nil }
             return value
         }
+        guard let kills = count("CHAMPIONS_KILLED", "kills"), let deaths = count("NUM_DEATHS", "deaths"),
+              let assists = count("ASSISTS", "assists"),
+              let minions = count("MINIONS_KILLED", "totalMinionsKilled") else { return nil }
+        let jungle = count("NEUTRAL_MINIONS_KILLED", "neutralMinionsKilled") ?? 0
+        guard [kills, deaths, assists, minions, jungle].allSatisfy({ (0...10000).contains($0) }) else { return nil }
         return Scoreline(kills: kills, deaths: deaths, assists: assists, cs: minions + jungle,
                          goldEarned: count("GOLD_EARNED", "goldEarned"),
                          ccSeconds: count("TIME_CCING_OTHERS", "timeCCingOthers"),
@@ -188,7 +190,7 @@ extension LCUClient: PostGameSource {
                   [gold, xp, otherGold, otherXP].allSatisfy({ (0...1_000_000).contains($0) }) else { continue }
             result.timeline.lane.append(.init(seconds: seconds, gold: gold - otherGold, xp: xp - otherXP))
         }
-        guard !result.timeline.lane.isEmpty || !result.timeline.deaths.isEmpty || !result.cs.isEmpty || result.score != nil else { return nil }
+        guard !result.timeline.lane.isEmpty || !result.timeline.deaths.isEmpty || !result.cs.isEmpty else { return nil }
         return result
     }
 }

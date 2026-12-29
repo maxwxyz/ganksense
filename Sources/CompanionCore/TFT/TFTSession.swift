@@ -27,7 +27,18 @@ public struct TFTSession: Decodable, Equatable, Sendable {
             let gameId: Int64?
             let queue: Mode?
         }
-        struct Mode: Decodable { let gameMode: String?; let id: Int? }
+        struct Mode: Decodable {
+            let gameMode: String?
+            let id: Int?
+
+            enum CodingKeys: String, CodingKey { case gameMode, id }
+            init(from decoder: Decoder) throws {
+                let c = try decoder.container(keyedBy: CodingKeys.self)
+                gameMode = try c.decodeIfPresent(String.self, forKey: .gameMode)
+                // Never let an optional comparison field break queue or TFT detection.
+                id = try? c.decode(Int.self, forKey: .id)
+            }
+        }
     }
 
     public init(from decoder: Decoder) throws {

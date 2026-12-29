@@ -273,6 +273,7 @@ public final class Coordinator {
         lobby.update([])
         session?.baseFetch?.cancel()
         session?.augmentFetch?.cancel()
+        session?.paceFetch?.cancel()
     }
 
     public func leagueProcessChanged(clientRunning: Bool, gameRunning: Bool) {
@@ -1079,9 +1080,15 @@ private extension Coordinator {
             game.paceFetch = Task { [weak self, weak game] in
                 let result = await source.nextTierPace(role: role, queue: queue, tier: nil)
                 guard !Task.isCancelled, let self, let game, self.session === game, self.currentQueue == queue else { return }
-                game.tierPace = result
-                if let snapshot = self.snapshot { self.liveComparison = Performance.live(snapshot, target: result) }
+                if let result {
+                    game.tierPace = result
+                    if let snapshot = self.snapshot { self.liveComparison = Performance.live(snapshot, target: result) }
+                }
             }
+        }
+        if s.isSummonersRift, currentQueue == 420, game.tierPace == nil,
+           let role = s.me?.position.flatMap(Role.init(livePosition:)) {
+            game.tierPace = scout.roleSamples[role]
         }
         let comparison = Performance.live(s, target: game.tierPace)
         if liveComparison != comparison { liveComparison = comparison }

@@ -44,3 +44,30 @@ import Testing
     s.allPlayers.append(s.allPlayers[1])
     #expect(Performance.live(s, target: nil) == nil)
 }
+
+@Test func localTierSampleIsScopedAnonymizedAndNeverBasedOnOnePlayer() throws {
+    let board = ScoutBoard(teams: [ScoutTeam(title: "Blue", players: [
+        ScoutPlayer(id: "me", championKey: 222, gameName: "", tagLine: "", puuid: "me", isMe: true, rank: .init(tier: "GOLD")),
+        ScoutPlayer(id: "a", championKey: 11, gameName: "", tagLine: "", puuid: "a", rank: .init(tier: "PLATINUM")),
+        ScoutPlayer(id: "b", championKey: 22, gameName: "", tagLine: "", puuid: "b", rank: .init(tier: "PLATINUM")),
+        ScoutPlayer(id: "c", championKey: 33, gameName: "", tagLine: "", puuid: "c", rank: .init(tier: "DIAMOND"))
+    ])])
+    let data = payload(#"""
+    {"games":{"games":[{"gameId":2,"gameCreation":1700000000000,"gameDuration":1800,"queueId":420,
+      "participants":[{"participantId":2,"teamPosition":"BOTTOM","championId":50,
+       "stats":{"win":true,"kills":1,"deaths":0,"assists":3,"totalMinionsKilled":210,"goldEarned":12600,
+                "timeCCingOthers":15,"visionScore":30}}]}]}}
+    """#)
+    let seed = try #require(LCUClient.scoutSamples(data, puuid: "a").first)
+    let games = (1...6).map { id in
+        var sample = seed
+        sample.gameId = id
+        return sample
+    }
+    #expect(!jsonString(seed).contains("12600"))
+    #expect(TierPace.samples(board: board, histories: ["a": games, "c": games]).isEmpty)
+    let sample = try #require(TierPace.samples(board: board, histories: ["a": games, "b": [seed, seed]])[.adc])
+    #expect(sample.cs == 7 && sample.cc == 0.5 && sample.gold == 420 && sample.vision == 1)
+    #expect(sample.sampleSize == 7 && sample.playerCount == 2 && sample.tier == "PLATINUM")
+    #expect(!jsonString(sample).contains("puuid"))
+}

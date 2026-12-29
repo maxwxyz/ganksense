@@ -49,7 +49,10 @@ final class ReviewLoader {
                     hasTimeline = true
                     updated.timeline = details.timeline
                     if let score = details.score {
-                        if updated.score == nil { updated.score = score }
+                        if updated.confirmedByClient != true {
+                            updated.score = score
+                            updated.confirmedByClient = true
+                        }
                         if updated.score?.goldEarned == nil { updated.score?.goldEarned = score.goldEarned }
                         if updated.score?.ccSeconds == nil { updated.score?.ccSeconds = score.ccSeconds }
                         if updated.score?.vision == nil { updated.score?.vision = score.vision }

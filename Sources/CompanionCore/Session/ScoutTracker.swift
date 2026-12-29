@@ -15,6 +15,7 @@ public final class ScoutTracker {
     }
 
     public private(set) var board: ScoutBoard?
+    private(set) var roleSamples = [Role: TierPace]()
     /// ranks are still being looked up. once false, a player without a rank stays unknown for this game.
     public private(set) var loadingRanks = false
     /// champion pools of the rows opened this game, by player id.
@@ -43,6 +44,7 @@ public final class ScoutTracker {
         if loadingRanks { loadingRanks = false }
         clearPools()
         if board != nil { board = nil }
+        roleSamples = [:]
     }
 
     func clearPools() {
@@ -92,6 +94,7 @@ public final class ScoutTracker {
             for await (puuid, games) in group { if let games { histories[puuid] = games } }
         }
         guard !Task.isCancelled, let current = board else { return }
+        roleSamples = TierPace.samples(board: current, histories: histories)
         let flagged = ScoutFlags.compute(board: current, histories: histories)
         if flagged != current { board = flagged }
     }

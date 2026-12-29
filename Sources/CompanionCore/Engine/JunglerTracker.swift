@@ -134,7 +134,7 @@ public struct JunglerTracker: Sendable {
         switch victim?.position?.uppercased() {
         case "TOP": .top
         case "MIDDLE", "MID": .mid
-        case "BOTTOM", "UTILITY": .bot
+        case "BOTTOM", "BOT", "ADC", "UTILITY", "SUPPORT": .bot
         default: nil
         }
     }

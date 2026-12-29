@@ -9,6 +9,41 @@ public struct TierPace: Equatable, Codable, Sendable {
     let gold: Double?
     let cc: Double?
     let vision: Double?
+    var sampleSize: Int?
+    var playerCount: Int?
+
+    /// Fallback for client versions without career averages. Use only the already-loaded
+    /// Solo/Duo histories of players currently one tier up. Do not retain individual rows.
+    static func samples(board: ScoutBoard, histories: [String: [MatchSummary]]) -> [Role: Self] {
+        let mine = board.players.filter(\.isMe)
+        guard mine.count == 1, let tier = above(mine[0].rank?.tier) else { return [:] }
+        let players = Set(board.players.filter { !$0.isMe && $0.rank?.tier == tier }.compactMap(\.puuid))
+        var result = [Role: Self]()
+        for role in Role.allCases {
+            var samples = [(Scoreline, Double)]()
+            var contributors = 0
+            for player in players.sorted() {
+                var seen = Set<Int>()
+                for game in histories[player] ?? [] {
+                    guard game.queueId == 420, game.sampleRole == role, !game.remake, game.gameId > 0,
+                          (600...7200).contains(game.durationSec), let score = game.sampleScore,
+                          seen.insert(game.gameId).inserted else { continue }
+                    samples.append((score, Double(game.durationSec) / 60))
+                }
+                if !seen.isEmpty { contributors += 1 }
+            }
+            guard samples.count >= 5, contributors >= 2 else { continue }
+            func mean(_ reading: (Scoreline) -> Int?) -> Double? {
+                let rates = samples.compactMap { score, minutes in reading(score).map { Double($0) / minutes } }
+                guard rates.count == samples.count else { return nil }
+                return rates.reduce(0, +) / Double(rates.count)
+            }
+            result[role] = Self(queue: 420, role: role, tier: tier, cs: mean { $0.cs }, gold: mean { $0.goldEarned },
+                                cc: mean { $0.ccSeconds }, vision: mean { $0.vision },
+                                sampleSize: samples.count, playerCount: contributors)
+        }
+        return result
+    }
 
     static func above(_ tier: String?) -> String? {
         let tiers = ["IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND",
@@ -17,7 +52,11 @@ public struct TierPace: Equatable, Codable, Sendable {
         return tiers[index + 1]
     }
 
-    var label: String { "\(tier.capitalized) \(role.rawValue.uppercased()) · \(queue == 420 ? "Solo/Duo" : "Flex")" }
+    var label: String {
+        let name = "\(tier.capitalized) \(role.rawValue.uppercased())"
+        if let sampleSize, let playerCount { return "\(name) · \(sampleSize) games from \(playerCount) players" }
+        return name + (queue == 420 ? " · Solo/Duo" : " · Flex")
+    }
 }
 
 public struct Performance: Equatable, Sendable {
@@ -25,6 +64,7 @@ public struct Performance: Equatable, Sendable {
         public let name: String
         public let current: String
         public let target: String?
+        public let gap: String?
     }
     public let reference: String
     public let rows: [Row]
@@ -41,7 +81,7 @@ public struct Performance: Equatable, Sendable {
         var rows = [Row]()
         var tips = [(Double, String)]()
         func add(_ name: String, _ amount: Int?, _ rate: Double?, _ key: (Scoreline) -> Int?, _ action: String) {
-            guard let amount else { return }
+            guard let amount, (0...1_000_000).contains(amount) else { return }
             let actual = Double(amount) / minutes
             var target = rate
             if tier == nil {
@@ -51,10 +91,11 @@ public struct Performance: Equatable, Sendable {
                 }?.average
             }
             func display(_ value: Double) -> String { String(format: name == "Gold" ? "%.0f" : "%.2f", value) }
-            rows.append(.init(name: name, current: display(actual), target: target.map(display)))
+            let gap = target.map { String(format: "%+.1f", (actual - $0) * 10) }
+            rows.append(.init(name: name, current: display(actual), target: target.map(display), gap: gap))
             if let target, target > actual, target.isFinite, target <= 5000,
                display(target) != display(actual), !(record.role == .support && name == "CS") {
-                let more = Int(((target - actual) * 10).rounded(.up))
+                let more = max(1, Int(((target - actual) * 10 - 0.00001).rounded(.up)))
                 tips.append(((target - actual) / target, "Gap per 10 min · \(more) \(name). \(action)"))
             }
         }
@@ -64,7 +105,7 @@ public struct Performance: Equatable, Sendable {
         add("CC seconds", score.ccSeconds, tier?.cc, { $0.ccSeconds }, "Check whether your disables overlapped with allied CC.")
         add("Vision", score.vision, tier?.vision, { $0.vision }, "Review ward uptime around objectives.")
         let hasTargets = rows.contains { $0.target != nil }
-        let reference = tier.map { "League client · " + $0.label } ??
+        let reference = tier.map { ($0.sampleSize == nil ? "League client · " : "Solo sample · ") + $0.label } ??
             (hasTargets ? "Your prior games in this role" : "No comparison data yet")
         let tip = tips.max { $0.0 < $1.0 }?.1
         return Self(reference: reference, rows: rows, tip: tip)
@@ -77,7 +118,8 @@ public struct Performance: Equatable, Sendable {
               seconds >= 180, let role = me.position.flatMap(Role.init(livePosition:)),
               snapshot.isSummonersRift else { return nil }
         if let target, target.role == role, let cs = target.cs {
-            return String(format: "%@ · %.1f CS/min game avg", target.label, cs)
+            let source = target.sampleSize == nil ? "avg" : "sample"
+            return String(format: "%@ %@ · %.1f CS/min", target.tier.capitalized, source, cs)
         }
         let opponents = snapshot.enemies.filter { $0.position.flatMap(Role.init(livePosition:)) == role }
         guard opponents.count == 1, let enemy = opponents.first, enemy.hasCreepScore,
