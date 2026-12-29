@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   demo:
-    runs-on: macos-26-intel
+    runs-on: macos-26
     timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -70,6 +70,19 @@ jobs:
                           guard let x = ids.firstIndex(of: a.windowNumber), let y = ids.firstIndex(of: b.windowNumber) else { return false }
                           return x < y
                       }
+                      @MainActor func obstruct(_ name: String) async {
+                          cover.level = panel.level
+                          cover.orderFrontRegardless()
+                          cover.displayIfNeeded()
+                          // The WindowServer snapshot can precede the first
+                          // display of a newly ordered panel. Wait for evidence.
+                          for _ in 0..<12 {
+                              cover.orderFrontRegardless()
+                              try? await Task.sleep(for: .milliseconds(35))
+                              if inFront(cover, of: panel), inFront(cover, of: otherPanel) { return }
+                          }
+                          fatalError("Cannot create obstruction before \(name) · \(panel.isVisible), \(otherPanel.isVisible), \(panel.level.rawValue), \(cover.level.rawValue), \(state.visibleCards)")
+                      }
                       @MainActor func captureHUD(_ window: NSWindow, as name: String) {
                           guard let view = window.contentView else { fatalError("Missing HUD content") }
                           view.layoutSubtreeIfNeeded()
@@ -129,9 +142,7 @@ jobs:
                               checkedWindows = true
                           }
                           if !checkedShop, time >= 480, time <= 750, state.content.suggestion != nil {
-                              cover.level = panel.level
-                              cover.orderFrontRegardless()
-                              guard inFront(cover, of: panel), inFront(cover, of: otherPanel) else { fatalError("No obstruction before shop") }
+                              await obstruct("shop")
                               tab.demoShop = true
                               tab.onShopChange?()
                               try? await Task.sleep(for: .milliseconds(300))
@@ -147,7 +158,7 @@ jobs:
                               }
                               print("Verified click-through shop panel, gold, item suggestion and display number")
                               verifyRaised("shop")
-                              cover.orderFrontRegardless()
+                              await obstruct("shop dismissal")
                               tab.demoShop = false
                               tab.onShopChange?()
                               try? await Task.sleep(for: .milliseconds(180))
@@ -157,12 +168,7 @@ jobs:
                               print("Verified return to in-lane mode after shop dismissal")
                               precondition(state.visibleCards.contains(.jungler) && state.content.jungler != nil)
                               print("Verified the persistent enemy jungle row without holding Tab")
-                              cover.orderFrontRegardless()
-                              cover.displayIfNeeded()
-                              try? await Task.sleep(for: .milliseconds(130))
-                              cover.orderFrontRegardless()
-                              guard panel.isVisible, otherPanel.isVisible, inFront(cover, of: panel), inFront(cover, of: otherPanel)
-                              else { fatalError("Cover failed to obscure both pinned HUD panels") }
+                              await obstruct("Tab")
                               print("Verified that the opaque window covers both panels although AppKit marks them visible")
                               tab.onChange?(true)
 
@@ -208,7 +214,7 @@ jobs:
                               print("Verified 4:00 pickup on the previously idle Tab card")
                               coordinator.markBuff(.blue, .clear)
                               tap(insight, .insights)
-                              cover.orderFrontRegardless()
+                              await obstruct("release Tab")
                               tab.onChange?(false)
                               try? await Task.sleep(for: .milliseconds(160))
                               guard inFront(panel, of: cover), inFront(otherPanel, of: cover)
@@ -230,7 +236,7 @@ jobs:
                               state.temporaryPin = nil
                               refreshActive()
                               try? await Task.sleep(for: .milliseconds(300))
-                              cover.orderFrontRegardless()
+                              await obstruct("late coverage")
                               try? await Task.sleep(for: .milliseconds(1650))
                               verifyRaised("late obstruction without any input")
                               cover.orderOut(nil)
@@ -245,7 +251,7 @@ jobs:
                               checkedShop = true
                           }
                           if time == 750, !waitingForDeath {
-                              cover.orderFrontRegardless()
+                              await obstruct("death")
                               waitingForDeath = true
                           }
                           if time == 810, first, state.moment == .alive, !state.full, !respawn {
@@ -270,7 +276,7 @@ jobs:
                               verifyRaised("death with shopping advice")
                               captureHUD(panel, as: "DeathRight")
                               captureHUD(otherPanel, as: "DeathLeft")
-                              cover.orderFrontRegardless()
+                              await obstruct("respawn")
                               first = true
                               print("Verified death despite false roster flag with 22s, 2050 gold, a next purchase and a visible click-through panel")
                           }
