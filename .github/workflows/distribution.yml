@@ -34,7 +34,10 @@ jobs:
           GANKSENSE_ARCH=arm64 ./scripts/package.sh
           ./scripts/dmg.sh
       - name: Test install, update and clean uninstall in a temporary home
-        run: ./scripts/test-lifecycle.sh
+        run: |
+          ./scripts/test-update.sh
+          ./scripts/test-uninstall.sh
+          ./scripts/test-lifecycle.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ganksense-macos-arm64
