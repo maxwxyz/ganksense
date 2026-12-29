@@ -365,7 +365,10 @@ public final class Coordinator {
         lobby.prepare(pick, championID: champion.id, source: source, client: client)
     }
 
-    /// Only render while Tab is held. During normal play the comparison stays hidden even for alerts.
+    @ObservationIgnored private var currentQueue: Int?
+    public private(set) var liveComparison: String?
+
+    /// Personal comparisons are available while dead, including with the scoreboard open.
     public var personalComparison: String? {
         guard let snapshot, let game = session else { return nil }
         return PersonalPace.line(snapshot: snapshot, champion: game.champion, role: game.role,
@@ -881,6 +884,8 @@ private extension Coordinator {
             await handleMatchmaking(.none, client: client)
             return
         }
+        if Self.preGamePhases.contains(p) { currentQueue = nil }
+        if Self.gameAlivePhases.contains(p), let queue = flow?.queueID { currentQueue = queue }
         handlePhase(p)
         await handleMatchmaking(p, client: client)
         guard !Task.isCancelled else { return }
@@ -1067,6 +1072,18 @@ private extension Coordinator {
 
     func recompute(_ game: GameSession) {
         guard let s = snapshot else { return }
+        if s.isSummonersRift, let queue = currentQueue, queue == 420 || queue == 440,
+           let role = s.me?.position.flatMap(Role.init(livePosition:)), let source = client as? PaceSource,
+           game.paceFetch == nil {
+            game.paceFetch = Task { [weak self, weak game] in
+                let result = await source.nextTierPace(role: role, queue: queue, tier: nil)
+                guard !Task.isCancelled, let self, let game, self.session === game, self.currentQueue == queue else { return }
+                game.tierPace = result
+                if let snapshot = self.snapshot { self.liveComparison = Performance.live(snapshot, target: result) }
+            }
+        }
+        let comparison = Performance.live(s, target: game.tierPace)
+        if liveComparison != comparison { liveComparison = comparison }
         let readings = game.timers.readings(s, settings: settings)
         if readings != buffReadings { buffReadings = readings }
         advisor.inGame(s, env: adviceEnv)
@@ -1209,6 +1226,7 @@ private extension Coordinator {
         suggestion = nil
         threat = nil
         buffReadings = []
+        liveComparison = nil
         jungler = nil
         goldLead = nil
         spikeTask?.cancel()
@@ -1224,6 +1242,8 @@ private extension Coordinator {
     func finalize() {
         guard let game = session else { return }
         session = nil
+        currentQueue = nil
+        game.paceFetch?.cancel()
         game.baseFetch?.cancel()
         game.augmentFetch?.cancel()
         guard let last = game.lastSnapshot else { return }

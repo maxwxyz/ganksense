@@ -13,7 +13,7 @@ extension OverlayModule {
     /// Upper bounds including the inter-card gap at 1x. The comparison can add a second item-value row.
     fileprivate var height: CGFloat {
         switch self {
-        case .insights: 100
+        case .insights: 118
         case .timers: 152
         case .goal, .jungler: 44
         case .nextBuy: 210

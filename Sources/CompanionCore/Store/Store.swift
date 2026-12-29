@@ -180,6 +180,7 @@ public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
     public var score: Scoreline?
     public var queueID: Int?
     public var rank: RankedResult?
+    public var tierPace: TierPace?
     public var timeline: ReviewTimeline?
     public var confirmedByClient: Bool?
     public var imported: Bool?

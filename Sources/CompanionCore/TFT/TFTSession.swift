@@ -11,6 +11,7 @@ public struct TFTSession: Decodable, Equatable, Sendable {
     public let phase: GameflowPhase?
     public let mode: String?
     public let gameID: Int64?
+    let queueID: Int?
 
     /// A generic ready check can belong to TFT. Only act on a fresh League queue.
     var canAcceptLeagueMatch: Bool {
@@ -26,12 +27,13 @@ public struct TFTSession: Decodable, Equatable, Sendable {
             let gameId: Int64?
             let queue: Mode?
         }
-        struct Mode: Decodable { let gameMode: String? }
+        struct Mode: Decodable { let gameMode: String?; let id: Int? }
     }
 
     public init(from decoder: Decoder) throws {
         let payload = try Payload(from: decoder)
         phase = payload.phase
+        queueID = payload.gameData?.queue?.id
         let queue = payload.gameData?.queue?.gameMode?.uppercased()
         mode = queue.flatMap { $0.isEmpty ? nil : $0 } ?? payload.map?.gameMode?.uppercased()
         gameID = payload.gameData?.gameId.flatMap { $0 > 0 ? $0 : nil }

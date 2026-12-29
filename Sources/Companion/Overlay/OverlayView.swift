@@ -22,6 +22,7 @@ struct OverlayContent: Equatable {
     var source: String?
     var comparison: String?
     var insights: MatchInsights?
+    var liveComparison: String?
     var timers = [BuffReading]()
 
     var isEmpty: Bool {
@@ -163,7 +164,7 @@ struct OverlayView: View {
         case .timers:
             BuffTimerCard(readings: state.full ? c.timers : c.timers.filter(\.pickup))
         case .insights:
-            if let insights = c.insights { MatchInsightsCard(insights: insights) }
+            if let insights = c.insights { MatchInsightsCard(insights: insights, comparison: c.liveComparison) }
         case .goal:
             if let goal = c.goal {
                 GoalBadge(progress: goal).alertCountdown(countdown(.goal), color: GoalBadge.color(goal.state))

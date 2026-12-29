@@ -202,3 +202,10 @@ extension LCUConnection: TFTSource {
         try? await forward { await $0.tftResult() }
     }
 }
+
+extension LCUConnection: PaceSource {
+    func nextTierPace(role: Role, queue: Int, tier: String?) async -> TierPace? {
+        guard let c = try? await connected() else { return nil }
+        return await c.nextTierPace(role: role, queue: queue, tier: tier)
+    }
+}

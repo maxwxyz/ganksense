@@ -2,6 +2,7 @@ import Foundation
 
 public struct Scoreline: Codable, Equatable, Sendable {
     public let kills, deaths, assists, cs: Int
+    public var goldEarned, ccSeconds, vision: Int?
     public var kda: String { "\(kills)/\(deaths)/\(assists)" }
 }
 
@@ -59,6 +60,7 @@ public struct ClientResult: Sendable {
 
 public struct TimelineResult: Sendable {
     var timeline = ReviewTimeline()
+    var score: Scoreline?
     var cs: [Int: Int] = [:]
 }
 

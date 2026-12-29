@@ -477,6 +477,7 @@ struct GoldLeadCard: View {
 
 struct MatchInsightsCard: View {
     let insights: MatchInsights
+    let comparison: String?
     @Environment(\.hudScale) private var k
 
     private var heading: String {
@@ -495,6 +496,7 @@ struct MatchInsightsCard: View {
                 }
             }
             if !insights.pace.isEmpty { Text(insights.pace) }
+            if let comparison { Text(comparison).foregroundStyle(LeagueTheme.teal) }
             if let alive = insights.alive { Text(alive) }
             if let last = insights.lastDeath { Text(last).foregroundStyle(LeagueTheme.gold) }
         }

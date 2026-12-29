@@ -23,6 +23,8 @@ final class GameSession {
     var spikeLog: [GameContext.Spike] = []
     var jungler = JunglerTracker()
     var timers = BuffTimers()
+    var paceFetch: Task<Void, Never>?
+    var tierPace: TierPace?
     var base: BaseBuild?
     var baseIsARAM: Bool?
     var baseFetch: Task<Void, Never>?
@@ -104,6 +106,7 @@ final class GameSession {
             record.score = Scoreline(kills: scores.kills, deaths: scores.deaths,
                                      assists: scores.assists, cs: scores.creepScore)
         }
+        if tierPace?.role == role { record.tierPace = tierPace }
         if !checkpoints.isEmpty { record.checkpoints = checkpoints }
         return record
     }

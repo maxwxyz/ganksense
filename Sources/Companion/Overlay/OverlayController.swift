@@ -167,6 +167,7 @@ final class OverlayController {
                 }
             }
             content.insights = MatchInsights(snapshot)
+            content.liveComparison = c.liveComparison
             if c.liveStatus == .connected { content.timers = c.buffReadings }
             content.comparison = c.personalComparison
             detectTriggers(content: content)

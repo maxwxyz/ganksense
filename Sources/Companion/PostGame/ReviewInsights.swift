@@ -20,6 +20,31 @@ struct ReviewInsights: View {
                 }
             }
         }
+        if let report = Performance.review(record, history: history) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text("Pace per minute").leagueLabel()
+                Text(report.reference).font(LeagueTheme.body(12)).foregroundStyle(LeagueTheme.gold)
+                Grid(alignment: .trailing, horizontalSpacing: 18, verticalSpacing: 4) {
+                    GridRow {
+                        Text("Metric").gridColumnAlignment(.leading)
+                        Text("You")
+                        Text("Reference")
+                    }.foregroundStyle(LeagueTheme.muted)
+                    ForEach(report.rows, id: \.name) { row in
+                        GridRow {
+                            Text(row.name)
+                            Text(row.current)
+                            Text(row.target ?? "—")
+                        }
+                    }
+                }
+                .font(LeagueTheme.body(13, .medium)).monospacedDigit()
+                if let tip = report.tip {
+                    Text(tip).font(LeagueTheme.body(13)).foregroundStyle(LeagueTheme.teal)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
         if let timeline = record.timeline {
             if timeline.lane.count > 1 {
                 LaneChart(timeline: timeline, record: record)
