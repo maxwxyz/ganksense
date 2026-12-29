@@ -16,14 +16,15 @@ struct OverlayContent: Equatable {
     var jungler: JunglerStatus?
     /// howling abyss only; empty hides the module.
     var augments: [AramAugment] = []
-    /// item gold lead; drawn only while tab is held (or in a preview).
+    /// Item value comparison for Tab and death.
     var goldLead: GoldLead?
     var shopping: [String] = []
     var source: String?
     var comparison: String?
+    var insights: MatchInsights?
 
     var isEmpty: Bool {
-        goal == nil && suggestion == nil && adShare == nil && spike == nil && jungler == nil && augments.isEmpty
+        insights == nil && goal == nil && suggestion == nil && adShare == nil && spike == nil && jungler == nil && augments.isEmpty
     }
 }
 
@@ -52,7 +53,7 @@ final class OverlayState {
     var full = false
     var pinGoal = false
     var alerts: [OverlayAlert: AlertTimer] = [:]
-    /// tab is held, or a preview runs: the gold card may show.
+    /// The current moment allows the item value card.
     var showGold = false
     var rails = OverlayRails()
     /// the settings preview closes at this time; the hud shows a draining bar until then.
@@ -70,6 +71,7 @@ final class OverlayState {
                 if module == .jungler, alerts[.jungler] != nil { return c.jungler != nil }
                 guard allowed.contains(module) else { return false }
                 switch module {
+                case .insights: return c.insights != nil
                 case .goal: return c.goal != nil
                 case .nextBuy: return c.suggestion != nil
                 case .shopping: return !c.shopping.isEmpty
@@ -155,6 +157,8 @@ struct OverlayView: View {
     @ViewBuilder
     private func row(_ module: Module, _ c: OverlayContent) -> some View {
         switch module {
+        case .insights:
+            if let insights = c.insights { MatchInsightsCard(insights: insights) }
         case .goal:
             if let goal = c.goal {
                 GoalBadge(progress: goal).alertCountdown(countdown(.goal), color: GoalBadge.color(goal.state))

@@ -474,3 +474,37 @@ struct GoldLeadCard: View {
         }
     }
 }
+
+struct MatchInsightsCard: View {
+    let insights: MatchInsights
+    @Environment(\.hudScale) private var k
+
+    private var heading: String {
+        if let seconds = insights.respawnSeconds { return "Respawn in \(seconds)s" }
+        return insights.dead ? "Respawning" : "Match overview"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3 * k) {
+            HStack(spacing: 6 * k) {
+                Text(heading).font(LeagueTheme.title(15 * k, .bold))
+                Spacer(minLength: 0)
+                if let gold = insights.gold {
+                    Text("\(gold)g").foregroundStyle(LeagueTheme.gold)
+                        .font(LeagueTheme.body(14 * k, .semibold))
+                }
+            }
+            if !insights.pace.isEmpty { Text(insights.pace) }
+            if let alive = insights.alive { Text(alive) }
+            if let last = insights.lastDeath { Text(last).foregroundStyle(LeagueTheme.gold) }
+        }
+        .font(LeagueTheme.body(12 * k, .medium))
+        .foregroundStyle(LeagueTheme.text)
+        .monospacedDigit()
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(8 * k)
+        .leaguePanel(scale: k)
+        .accessibilityElement(children: .combine)
+    }
+}

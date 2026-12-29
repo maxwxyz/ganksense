@@ -383,7 +383,7 @@ private struct OverlaySettings: View {
             }
             RowDivider()
             SettingRow(title: "Show item value",
-                       hint: "Compare team and lane item values on Tab. An estimate from items owned.") {
+                       hint: "Compare equipped item values on Tab and while dead.") {
                 SettingSwitch(isOn: model.setting(\.showGoldLead))
             }
         }

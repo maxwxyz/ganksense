@@ -142,6 +142,7 @@ public struct Player: Decodable, Sendable, Equatable {
     public var scores: Scores
     /// The live API can briefly omit scores during reconnects. A missing CS is different from zero.
     var hasCreepScore = true
+    var hasTakedowns = true
     public var summonerName: String?
     public var riotId: String?
     public var riotIdGameName: String?
@@ -196,12 +197,13 @@ public struct Player: Decodable, Sendable, Equatable {
         scores = c.lenient(Scores.self, .scores) ?? Scores()
         let rawScores = try? c.nestedContainer(keyedBy: Scores.CodingKeys.self, forKey: .scores)
         hasCreepScore = rawScores?.lenient(Int.self, .creepScore) != nil
+        hasTakedowns = rawScores?.lenient(Int.self, .kills) != nil && rawScores?.lenient(Int.self, .assists) != nil
         summonerName = c.lenient(String.self, .summonerName)
         riotId = c.lenient(String.self, .riotId)
         riotIdGameName = c.lenient(String.self, .riotIdGameName)
         riotIdTagLine = c.lenient(String.self, .riotIdTagLine)
-        isDead = c.lenient(Bool.self, .isDead) ?? false
         respawnTimer = c.lenient(Double.self, .respawnTimer) ?? 0
+        isDead = c.lenient(Bool.self, .isDead) ?? (respawnTimer > 0)
         position = c.lenient(String.self, .position)
         summonerSpellNames = c.lenient(Spells.self, .summonerSpells)?.names ?? []
     }
@@ -308,12 +310,14 @@ public struct GameData: Decodable, Sendable, Equatable {
         self.gameMode = gameMode; self.gameTime = gameTime; self.mapNumber = mapNumber
     }
 
-    enum CodingKeys: String, CodingKey { case gameMode, gameTime, mapNumber }
+    enum CodingKeys: String, CodingKey { case gameMode, gameTime, mapNumber, mapName }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        gameMode = c.lenient(String.self, .gameMode) ?? ""
+        gameMode = c.lenient(String.self, .gameMode)?.uppercased() ?? ""
         gameTime = c.lenient(Double.self, .gameTime) ?? 0
-        mapNumber = c.lenient(Int.self, .mapNumber) ?? 0
+        let mapName = c.lenient(String.self, .mapName)?.lowercased()
+        let number = c.lenient(Int.self, .mapNumber) ?? c.lenient(String.self, .mapNumber).flatMap(Int.init)
+        mapNumber = number ?? (mapName == "map11" ? 11 : mapName == "map12" ? 12 : 0)
     }
 }
 

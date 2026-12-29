@@ -42,7 +42,7 @@ public final class Coordinator {
     public private(set) var spikeAlerts: [SpikeAlert] = []
     /// informational enemy-jungler line (coarse, changes rarely); nil when unknown, stale or disabled.
     public private(set) var jungler: JunglerStatus?
-    /// item gold lead for the tab card; nil when disabled, unsupported or unknown. assigned only on change.
+    /// item gold lead for the overlay; nil when disabled, unsupported or unknown. assigned only on change.
     public private(set) var goldLead: GoldLead?
     public private(set) var tilt: TiltStatus?
     public private(set) var settings = Settings()

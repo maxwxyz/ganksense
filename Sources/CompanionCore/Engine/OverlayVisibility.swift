@@ -62,3 +62,20 @@ public enum TabGate {
         return (snapshot.gameData?.gameTime ?? 0) > 0
     }
 }
+
+/// Both process discovery and foreground checks must recognize the same game, including
+/// the spaced executable name seen in the window list. The launcher is never a gameplay window.
+package enum LeagueProcess: Equatable, Sendable {
+    case client, game
+
+    package static func identify(bundleID: String?, executable: String?) -> Self? {
+        let id = bundleID?.lowercased()
+        if id == "com.riotgames.leagueoflegends.gameclient" { return .game }
+        if id?.hasPrefix("com.riotgames.leagueoflegends.leagueclient") == true { return .client }
+        switch executable?.lowercased() {
+        case "leagueoflegends", "league of legends": return .game
+        case "leagueclient": return .client
+        default: return nil
+        }
+    }
+}

@@ -116,6 +116,8 @@ final class OverlayController {
         if preview == .timed, c.phase == .inGame { endTimedPreview() }
         let liveVisible = c.phase == .inGame && c.snapshot?.hasLiveFeatures == true
             && (c.snapshot?.gameData?.gameTime ?? 0) > 0 && settings.overlayEnabled
+        // A game can switch to fullscreen without a fresh workspace activation notification.
+        if liveVisible { tab.syncFrontmost() }
         let background = liveVisible && OverlayVisibility.isBackgroundGame(
             gameFrontmost: tab.gameFrontmost, preview: preview != .off, demo: model.isDemo)
         if background, shown {
@@ -138,7 +140,7 @@ final class OverlayController {
         } else if liveVisible, let snapshot = c.snapshot {
             var content = OverlayContent(
                 goal: c.goalProgress,
-                suggestion: c.suggestion?.quantizedForDisplay(),
+                suggestion: snapshot.me?.isDead == true ? c.suggestion : c.suggestion?.quantizedForDisplay(),
                 nextIconURL: c.suggestion.flatMap { model.itemIconURL($0.next.id) },
                 thenIconURL: c.suggestion?.then.flatMap { model.itemIconURL($0.id) },
                 adShare: c.threat.map { ($0.adShare * 100).rounded() / 100 },
@@ -161,6 +163,7 @@ final class OverlayController {
                     content.source = (build.source == .opgg ? "OP.GG" : "Built-in") + " · " + build.patch
                 }
             }
+            content.insights = MatchInsights(snapshot)
             content.comparison = c.personalComparison
             detectTriggers(content: content)
             set(\.content, content)
@@ -289,7 +292,7 @@ final class OverlayController {
         let aram = preview != .off ? previewARAM : game?.isHowlingAbyss == true
         set(\.order, aram ? settings.aramOrder : settings.riftOrder)
         let full = preview != .off ? !alertsDemo : moment != .alive
-        let gold = moment == .tab && full
+        let gold = (moment == .tab || moment == .dead) && full
         let pinGoal = moment == .alive && settings.pinGoal && state.content.goal != nil
         if full || pinGoal || !alertTimers.isEmpty {
             collapseTask?.cancel(); collapseTask = nil
@@ -406,6 +409,7 @@ final class OverlayController {
                 .init(role: .top, diff: -420, isMe: false), .init(role: .jungle, diff: 610, isMe: false),
                 .init(role: .mid, diff: 350, isMe: true), .init(role: .adc, diff: 80, isMe: false),
                 .init(role: .support, diff: 620, isMe: false)]))
+        content.insights = MatchInsights(p.snapshot, previewDeath: previewMoment == .dead)
         Self.applyDebugVariant(to: &content)
         if previewARAM { Self.applyAramPreview(to: &content) }
         if let suggestion = p.suggestion {

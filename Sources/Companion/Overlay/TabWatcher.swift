@@ -44,6 +44,11 @@ final class TabWatcher {
         }
     }
 
+    /// The overlay calls this on its regular live update, never on a background polling timer.
+    func syncFrontmost() {
+        gameFrontmost = simulate || Self.isGame(NSWorkspace.shared.frontmostApplication)
+    }
+
     nonisolated static func isGame(_ app: NSRunningApplication?) -> Bool {
         guard let app else { return false }
         return LeagueProcessWatcher.kind(bundleID: app.bundleIdentifier,

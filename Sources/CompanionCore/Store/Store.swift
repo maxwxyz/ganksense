@@ -32,7 +32,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var showJunglerLine: Bool
     /// show the overlay for as long as tab is held in game (reads the tab key state only while league is in front).
     public var showWhileHoldingTab: Bool
-    /// show the item gold lead card while tab is held.
+    /// show the item gold lead card on Tab and while dead.
     public var showGoldLead = true
     public var setupComplete = true
     public var useOPGG: Bool
