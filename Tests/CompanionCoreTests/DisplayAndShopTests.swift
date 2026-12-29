@@ -160,3 +160,48 @@ private let external = GameDisplay.Screen(id: 2, bounds: CGRect(x: -2560, y: -35
     #expect(page() == .overview)
     #expect(page(automatic: false) == .details)
 }
+
+@Test func persistentCardsReassertOrderOnBothEdgesOfTheTabHold() {
+    for resting in [OverlayMoment.alive, .shop, .dead, .start] {
+        #expect(OverlayVisibility.raisePanels(active: true, from: resting, to: .tab))
+        #expect(OverlayVisibility.raisePanels(active: true, from: .tab, to: resting))
+        #expect(OverlayVisibility.raisePanels(active: false, from: resting, to: resting))
+        #expect(!OverlayVisibility.raisePanels(active: true, from: resting, to: resting))
+    }
+    #expect(OverlayVisibility.raisePanels(active: true, from: .alive, to: .dead))
+    #expect(OverlayVisibility.raisePanels(active: true, from: .alive, to: .shop))
+}
+
+@Test func coveredAndTransparentHUDWindowsRecoverWithoutAVisibilityToggle() {
+    func needsFront(transition: Bool = false, moved: Bool = false, ordered: Bool = true,
+                    space: Bool = true, opaque: Bool = true, exposed: Bool = true) -> Bool {
+        OverlayVisibility.needsFront(transition: transition, moved: moved, ordered: ordered,
+                                     activeSpace: space, opaque: opaque, exposed: exposed)
+    }
+    #expect(!needsFront())
+    #expect(needsFront(exposed: false))
+    #expect(needsFront(ordered: false))
+    #expect(needsFront(transition: true))
+    #expect(needsFront(moved: true))
+    #expect(needsFront(space: false))
+    #expect(needsFront(opaque: false))
+}
+
+@Test func restoreHUDPreservesMonitorsLayoutAndExtraPins() throws {
+    var settings = Settings(overlayEnabled: false, overlayCorner: .leftUpper,
+                            showJunglerLine: false, showWhileHoldingTab: false)
+    settings.companionDisplay = "1"
+    settings.gameDisplay = "2"
+    settings.persistentCards = [.goal, .pace, .damage]
+    settings.riftRails = ["damage": .opposite]
+    let saved = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
+    #expect(!saved.overlayEnabled && !saved.showWhileHoldingTab)
+    settings.restoreGameHUD()
+    #expect(settings.overlayEnabled && settings.showWhileHoldingTab && settings.showJunglerLine)
+    #expect(settings.persistentCards == [.vision, .jungler, .nextBuy, .goal, .pace, .damage])
+    #expect(settings.companionDisplay == "1" && settings.gameDisplay == "2")
+    #expect(settings.overlayCorner == .leftUpper && settings.riftRails == saved.riftRails)
+    let restored = settings
+    settings.restoreGameHUD()
+    #expect(settings == restored)
+}

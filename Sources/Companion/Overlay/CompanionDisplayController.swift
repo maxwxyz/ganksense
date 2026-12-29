@@ -211,8 +211,15 @@ private struct CompanionBoard: View {
                     }
                     .labelsHidden().pickerStyle(.segmented).frame(width: 176)
                 }
-                if !c.tft.active, c.phase == .inGame, page != .scoreboard,
-                   c.settings.showWhileHoldingTab, c.settings.overlayEnabled || !c.settings.companionDisplay.isEmpty {
+                if !c.tft.active, c.phase == .inGame, !c.settings.overlayEnabled {
+                    Button("Game HUD off · Enable") {
+                        var settings = c.settings
+                        settings.overlayEnabled = true
+                        c.updateSettings(settings)
+                    }
+                    .controlSize(.small)
+                    .help("Enable the in-game overlay with your saved cards")
+                } else if !c.tft.active, c.phase == .inGame, page != .scoreboard, c.settings.showWhileHoldingTab {
                     Text("Hold Tab in League for teams").font(.caption).foregroundStyle(LeagueTheme.muted)
                 }
                 Spacer()

@@ -39,7 +39,7 @@ final class OverlayController {
     private var lastGoalState: GoalState?
 
     private var shown = false
-    private var panelAlpha: CGFloat = -1
+    private var targetDisplay: CGDirectDisplayID?
     private var screenObserver: NSObjectProtocol?
     private var spaceObserver: NSObjectProtocol?
     private var recheck: Task<Void, Never>?
@@ -289,7 +289,7 @@ final class OverlayController {
     }
 
     /// Recalculate when controls, the game display, a visibility trigger or the card set changes.
-    private func applyLayout() {
+    private func applyLayout(raise: Bool) {
         guard shown, let area = targetArea() else { return }
         let settings = coordinator.settings
         let aram = preview != .off ? previewARAM : coordinator.snapshot?.isHowlingAbyss == true
@@ -307,41 +307,37 @@ final class OverlayController {
                                 timer: state.previewEndsAt != nil,
                                 exactScale: exactScale)
         set(\.rails, rails)
-        place(panel, stack: rails.main)
-        place(otherPanel, stack: rails.opposite)
+        let changedDisplay = targetDisplay != area.display
+        targetDisplay = area.display
+        place(panel, stack: rails.main, raise: raise || changedDisplay)
+        place(otherPanel, stack: rails.opposite, raise: raise || changedDisplay)
     }
 
-    private func place(_ window: OverlayPanel, stack: OverlayRails.Stack) {
+    private func place(_ window: OverlayPanel, stack: OverlayRails.Stack, raise: Bool) {
         guard !stack.frame.isEmpty else {
             if window.isVisible { window.orderOut(nil) }
             return
         }
         let moved = !window.frame.intersects(stack.frame)
+        let wrongDisplay = targetDisplay != nil && window.screen.flatMap(GameScreen.displayID) != targetDisplay
+        // Reattach a panel that AppKit left in the previous full-screen Space.
+        if window.isVisible && (wrongDisplay || !window.isOnActiveSpace) { window.orderOut(nil) }
         if window.frame != stack.frame { window.setFrame(stack.frame, display: false) }
-        // One edge can be ordered out or still fading while the other stays visible.
-        // Repair this panel independently of the shared active-state transition.
-        if !window.isVisible || !window.isOnActiveSpace || moved || (state.active && window.alphaValue < 0.99) {
-            window.alphaValue = state.active ? 1 : 0
-            window.orderFrontRegardless()
-        }
-    }
-
-    private func applyAlpha() {
-        let target: CGFloat = state.active ? 1 : 0
-        guard target != panelAlpha else { return }
-        panelAlpha = target
-        for window in [panel, otherPanel] where window.isVisible {
-            if shown, target == 1 { window.orderFrontRegardless() }
-            if shown, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                NSAnimationContext.runAnimationGroup { ctx in
-                    ctx.duration = 0.15
-                    ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-                    window.animator().alphaValue = target
-                }
-            } else {
-                window.alphaValue = target
-            }
-        }
+        // Keep previews at the usual level. Only raise over the full-screen shield
+        // during a foreground game. The panels never take focus or mouse events.
+        let shield = Int(CGShieldingWindowLevel())
+        let overGame = preview == .off && tab.gameFrontmost
+        let level = overGame ? min(shield + 1, Int(CGWindowLevelForKey(.maximumWindow))) : shield
+        let levelChanged = window.level.rawValue != level
+        if levelChanged { window.level = NSWindow.Level(rawValue: level) }
+        guard OverlayVisibility.needsFront(transition: raise || levelChanged, moved: moved,
+                                            ordered: window.isVisible, activeSpace: window.isOnActiveSpace,
+                                            opaque: window.alphaValue >= 0.99,
+                                            exposed: window.occlusionState.contains(.visible)) else { return }
+        // Do not share an alpha transition between the two independent panels.
+        // A delayed fade must not turn a visible, already-pinned HUD transparent.
+        window.alphaValue = 1
+        window.orderFrontRegardless()
     }
 
     /// assigns only on change, so a 1 hz tick with identical data does not re-render the hud.
@@ -349,7 +345,9 @@ final class OverlayController {
         guard state[keyPath: key] != value else { return }
         state[keyPath: key] = value
         if key == \OverlayState.active {
-            applyAlpha()
+            if !state.active {
+                for window in [panel, otherPanel] where window.isVisible { window.alphaValue = 0 }
+            }
             AppLog.app.notice("Overlay \(self.state.active ? "visible" : "hidden (alpha 0)", privacy: .public)")
         }
     }
@@ -398,14 +396,16 @@ final class OverlayController {
         }
     }
 
-    /// decides what is drawn and whether the panel shows. rows change with the hud's own spring while the panel
-    /// is up; when it fades out the rows stay until the fade is over, and when it fades in they are already there.
+    /// Update the layout, window order and content together, including while cards stay pinned.
     private func refreshActive() {
         guard shown else { return }
         defer {
             let cards = state.visibleCards
             let populated = [(panel, state.rails.main), (otherPanel, state.rails.opposite)].filter { !$0.1.cards.isEmpty }
-            let visible = populated.filter { $0.0.isVisible && $0.0.isOnActiveSpace && !$0.0.frame.isEmpty }
+            let visible = populated.filter { window, _ in
+                window.isVisible && window.isOnActiveSpace && !window.frame.isEmpty && window.alphaValue > 0 &&
+                    (targetDisplay == nil || window.screen.flatMap(GameScreen.displayID) == targetDisplay)
+            }
             let display = visible.first?.0.screen.flatMap { NSScreen.screens.firstIndex(of: $0) }
             let edges = visible.map { pair in
                 switch pair.1.anchor {
@@ -417,6 +417,9 @@ final class OverlayController {
             var suffix = state.active ? display.map { " · Display " + String($0 + 1) } ?? "" : ""
             if state.active && !edges.isEmpty { suffix += " · " + edges.joined(separator: " + ") }
             if state.active && visible.count < populated.count { suffix += " · Panel unavailable" }
+            if state.active && visible.contains(where: { !$0.0.occlusionState.contains(.visible) }) {
+                suffix += " · macOS reports a covered panel"
+            }
             model.overlayDiagnostics.record(.game, OverlayDiagnostics.game(
                 moment: state.moment, preset: state.preset, cards: cards, active: state.active,
                 onScreen: !visible.isEmpty, preview: preview != .off, tabEnabled: coordinator.settings.showWhileHoldingTab) + suffix)
@@ -426,7 +429,7 @@ final class OverlayController {
             tab: tabHeld, dead: game?.localPlayerDead == true,
             time: game?.gameData?.gameTime ?? 0,
             starting: coordinator.suggestion?.reasons.contains("starting item") == true, shop: tab.shopOpen)
-        let enteringPurchase = (moment == .dead || moment == .shop) && (state.moment != moment || !state.active)
+        let raise = OverlayVisibility.raisePanels(active: state.active, from: state.moment, to: moment)
         let settings = coordinator.settings
         set(\.moment, moment)
         set(\.preset, settings.overlayPreset)
@@ -447,16 +450,9 @@ final class OverlayController {
                 set(\.full, full)
                 set(\.showGold, gold)
                 set(\.alerts, alertTimers)
-                applyLayout()
+                applyLayout(raise: raise)
             }
             set(\.active, true)
-            if enteringPurchase {
-                // A pinned card may already have the panel active behind the full-screen game.
-                for window in [panel, otherPanel] where window.isVisible {
-                    window.orderFrontRegardless()
-                    window.alphaValue = 1
-                }
-            }
         } else if state.active {
             set(\.active, false)
             collapseTask?.cancel()
@@ -518,6 +514,7 @@ final class OverlayController {
     private func hide() {
         guard shown else { return }
         shown = false
+        targetDisplay = nil
         panel.orderOut(nil)
         otherPanel.orderOut(nil)
         AppLog.app.notice("Overlay hidden")
@@ -636,9 +633,8 @@ private final class OverlayPanel: NSPanel {
     init(state: OverlayState, opposite: Bool) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 300, height: 400),
                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
-        // borderless and full-screen games sit above the status bar level; click-through and mostly hidden, so the top is safe.
-        level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        // Follow another application's full-screen Space, including Stage Manager.
+        collectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         ignoresMouseEvents = true
         hasShadow = false
         isOpaque = false
