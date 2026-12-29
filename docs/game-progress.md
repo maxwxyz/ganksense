@@ -23,6 +23,6 @@ The app retries delayed client data for about a minute. Availability and payload
 
 ## Local data
 
-In addition to the existing game records, the app saves your KDA, CS, checkpoint gold estimates, queue, official rank and LP readings, your death coordinates and lane differences when available. It discards raw client payloads, summoner IDs, PUUIDs, match IDs and other players’ positions. The local history is shared by everyone using this Mac user account.
+In addition to the existing game records, the app saves your private notes, KDA, CS, checkpoint gold estimates, queue, official rank and LP readings, your death coordinates and lane differences when available. It discards raw client payloads, summoner IDs, PUUIDs, match IDs and other players’ positions. The local history is shared by everyone using this Mac user account.
 
-Histories of up to 250 games use the existing records.json. Larger histories use monthly records-YYYY-MM.json files for new writes, while continuing to read the original. **Delete all data** removes these files and their recovery copies.
+Histories of up to 250 games use the existing records.json. Larger histories use monthly records-YYYY-MM.json files for new writes, while continuing to read the original. **Delete game history and caches** removes these files and their recovery copies.

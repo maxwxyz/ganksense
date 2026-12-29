@@ -5,6 +5,11 @@ All requests use loopback and the running client's ephemeral credentials. No res
 | Purpose | Verb | Route |
 | --- | --- | --- |
 | Phase and roster | GET | `/lol-gameflow/v1/gameflow-phase`, `/lol-gameflow/v1/session` |
+| Swiftplay picks | GET | `/lol-lobby/v2/lobby` |
+| Apply spells | PATCH | `/lol-champ-select/v1/session/my-selection` |
+| Inspect and apply item sets | GET / PUT | `/lol-item-sets/v1/item-sets/{summonerId}/sets` |
+| Game review | GET | `/lol-match-history/v1/games/{gameID}`, `/lol-match-history/v1/game-timelines/{gameID}` |
+| Ranked result | GET | `/lol-ranked/v1/current-lp-change-notification`, `/lol-ranked/v1/current-ranked-stats` |
 | Picks | GET | `/lol-champ-select/v1/session` |
 | Queue | GET | `/lol-matchmaking/v1/search` |
 | Optional auto-accept | POST | `/lol-matchmaking/v1/ready-check/accept` |

@@ -306,7 +306,7 @@ private struct GeneralSettings: View {
 
     private var privacy: some View {
         SettingsSection(header: "Privacy") {
-            Text("Stored on your Mac only: settings and your game history (date, champion, role, result, goal result, deaths with time and killer champion, champions, spells and positions of both teams, times of kills and objectives), none of it sent to ganksense. Downloads: Riot data, OP.GG builds and the ganksense.app version check, if enabled.")
+            Text("Your Mac stores settings, notes and game history, including goals, scores, rank, CS and gold, lane differences, deaths and locations, teams, spells and game events. These stay on this Mac. Downloads include Riot data, optional OP.GG builds and the optional ganksense.app update check.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -348,7 +348,7 @@ private struct GeneralSettings: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This deletes your game history (every recorded game with its deaths, goal result, teams and events) and downloaded caches (item and champion data, build suggestions). Your settings are kept. This cannot be undone.")
+            Text("This deletes your game history (every recorded game, including notes, scores, deaths, goals, teams and events) and downloaded caches (item and champion data, build suggestions). Your settings are kept. This cannot be undone.")
         }
     }
 
