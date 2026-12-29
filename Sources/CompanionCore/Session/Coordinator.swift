@@ -50,7 +50,8 @@ public final class Coordinator {
     public private(set) var goalProgress: GoalProgress?
     /// at most one alert; each shows for spike alert duration (4 s), further alerts queue.
     public private(set) var spikeAlerts: [SpikeAlert] = []
-    /// informational enemy-jungler line (coarse, changes rarely); nil when unknown, stale or disabled.
+    /// The activity feed stays separate from player marks and the empty HUD state.
+    package private(set) var jungleIndicator: JunglerStatus?
     public private(set) var jungler: JunglerStatus?
     package private(set) var laneGuide: LaneGuide?
 
@@ -66,6 +67,8 @@ public final class Coordinator {
         let objective = buffReadings.first { ["Baron", "Dragon", "Elder"].contains($0.label) && $0.seconds <= 90 }?.label
         let next = game.laneNotebook.guide(s, lead: goldLead, jungler: jungler, objective: objective, support: support)
         if laneGuide != next { laneGuide = next }
+        let line = settings.showJunglerLine ? game.laneNotebook.indicator(s, event: jungler) : nil
+        if jungleIndicator != line { jungleIndicator = line }
     }
     /// item gold lead for the overlay; nil when disabled, unsupported or unknown. assigned only on change.
     public private(set) var goldLead: GoldLead?
@@ -1208,7 +1211,7 @@ private extension Coordinator {
         if let engine { updateBuildOutputs(game, snapshot: s, engine: engine) }
         // independent of the engine; assign only on change so an unchanged line never invalidates observers.
         let line = settings.showJunglerLine && !s.isHowlingAbyss
-            ? game.jungler.update(s, highlight: settings.highlightLaneEvents) : nil
+            ? game.jungler.update(s, highlight: settings.highlightLaneEvents, includeHistory: true) : nil
         if line != jungler { jungler = line }
         let lead = settings.showGoldLead ? GoldLead.compute(snapshot: s, catalog: itemCatalog) : nil
         if lead != goldLead { goldLead = lead }
@@ -1379,6 +1382,7 @@ private extension Coordinator {
         itemQueue = []
         itemOptions = []
         jungler = nil
+        jungleIndicator = nil
         laneGuide = nil
         goldLead = nil
         spikeTask?.cancel()

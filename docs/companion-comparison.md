@@ -12,6 +12,8 @@ Open the **display icon** in the menu bar popover to keep a resizable window on 
 | Review | Open the last game or browse history, role comparisons, goals and notes | Post-game review | Change the next goal or record a private reminder |
 | TFT | [Manual economy, shop, formation, trait, item and augment planner](teamfight-tactics.md) | One click-through reference pin | Choose the pin, side and catalog refresh preference. Check the [data limitations](tft-planning.md). |
 
+**Second display** uses a compact draft or live overview without a tab bar in League. Hold Tab in the foreground game for both teams, KDA, CS, spells, runes, items and defensive tools. Release Tab to return. The automatic panel works even when drawing over the game is disabled. Enable **Show while holding Tab** in Overlay settings. Command-Tab does not switch the view. The window opened from the menu bar also has a **Details** view for charts and editing the queue.
+
 **Game display** in Overlay settings can pin the HUD to a particular monitor. Automatic follows the League process and remembers its last visible display while the same game is running. The companion window has a separate display preference. The recent overlay history under Status shows the display number.
 
 **Shopping cards** toggle on the standard P key while League is in front. Escape dismisses them. They time out after 20 seconds, since mouse clicks and custom shop shortcuts are invisible to the live feed. The death view takes priority and keeps shopping advice available until respawn. Try the Death and Shop previews under Status outside a match.

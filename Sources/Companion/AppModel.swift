@@ -26,6 +26,8 @@ final class AppModel {
     /// scene, so the open settings environment action is only the fallback (the popover preview).
     @ObservationIgnored var openSettings: (() -> Void)?
 
+    /// A filtered foreground-game hold shared by the HUD and both companion windows.
+    var companionTabHeld = false
     @ObservationIgnored var openCompanion: (() -> Void)?
     @ObservationIgnored var openHistory: (() -> Void)?
     @ObservationIgnored var openGameReview: ((GameRecord) -> Void)?
