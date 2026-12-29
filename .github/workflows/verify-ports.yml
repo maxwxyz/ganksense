@@ -11,7 +11,7 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - {port: overlay, sha: "3b6eee84c9f384192b103142bb4480fe98d6f4a4"}
+          - {port: overlay, sha: "1a9eda72eb8fc1cc84b68c97d39544f60a33c86d"}
     name: ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
