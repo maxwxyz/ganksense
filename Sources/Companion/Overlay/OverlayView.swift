@@ -15,6 +15,7 @@ struct OverlayContent: Equatable {
     /// quiet enemy-jungler line; coarse by construction (age buckets, 5 s steps) so it rarely changes.
     var jungler: JunglerStatus?
     var guide: LaneGuide?
+    var plan: TeamBuildPlan?
     var pickupDuration: Int?
     /// howling abyss only; empty hides the module.
     var augments: [AramAugment] = []
@@ -80,11 +81,12 @@ final class OverlayState {
         case .insights: return c.insights != nil
         case .timers: return !c.timers.isEmpty || (moment == .tab && c.pickupDuration != nil)
         case .vision: return c.guide != nil
+        case .defense: return c.plan?.equipment.isEmpty == false
         case .goal: return c.goal != nil
         case .nextBuy: return c.suggestion != nil
         case .shopping: return !c.shopping.isEmpty
         case .augments: return !c.augments.isEmpty
-        case .damage: return c.adShare != nil
+        case .damage: return c.adShare != nil || c.plan != nil
         case .spike: return c.spike != nil
         case .jungler: return c.jungler != nil
         case .gold: return c.goldLead != nil || c.comparison != nil
@@ -217,13 +219,16 @@ struct OverlayView: View {
             }
         case .nextBuy:
             if let s = c.suggestion {
-                NextBuyCard(suggestion: s, iconURL: c.nextIconURL, thenIconURL: c.thenIconURL)
+                NextBuyCard(suggestion: s, iconURL: c.nextIconURL, thenIconURL: c.thenIconURL, why: c.plan?.why)
                     .alertCountdown(countdown(.nextBuy), color: LeagueTheme.gold)
             }
         case .augments:
             AugmentsCard(augments: c.augments)
+        case .defense:
+            if let plan = c.plan { EquipmentCard(plan: plan) }
         case .damage:
-            if let ad = c.adShare { DamageMix(adShare: ad) }
+            if let plan = c.plan { TeamPlanCard(plan: plan) }
+            else if let ad = c.adShare { DamageMix(adShare: ad) }
         case .spike:
             if let spike = c.spike {
                 SpikeRow(alert: spike)
