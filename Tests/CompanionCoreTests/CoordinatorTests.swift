@@ -228,6 +228,8 @@ private func realSleep(ms: Int) async {
         defer { c.stop() }
         c.leagueProcessChanged(clientRunning: false, gameRunning: true)
         try #require(await eventually { c.waitingForPlayer })
+        #expect(c.liveStatus == .waiting)
+        #expect(c.buildStatus == "Waiting for player identity")
         #expect(c.phase == .inGame && c.snapshot == nil)
         c.leagueProcessChanged(clientRunning: false, gameRunning: false)
         #expect(!c.waitingForPlayer)

@@ -14,7 +14,7 @@ struct PopoverView: View {
         GlassEffectContainer(spacing: 10) {
             VStack(alignment: .leading, spacing: 10) {
                 header
-                if coordinator.phase == .inGame || coordinator.currentMode != nil {
+                if !coordinator.waitingForPlayer, coordinator.phase == .inGame || coordinator.currentMode != nil {
                     Text(coordinator.buildStatus).font(.caption).foregroundStyle(.secondary)
                 }
                 ForEach(StorageIssue.allCases.filter { coordinator.storageIssues.contains($0) }, id: \.self) { issue in

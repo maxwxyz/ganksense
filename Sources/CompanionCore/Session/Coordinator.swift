@@ -50,6 +50,7 @@ public final class Coordinator {
     public private(set) var liveStatus: ConnectionState = .absent
     public private(set) var currentMode: String?
     public var buildStatus: String {
+        if waitingForPlayer { return "Waiting for player identity" }
         if currentMode != nil, snapshot == nil { return "Unsupported mode · " + SetupStatus.displayMode(currentMode) }
         if baseBuild?.source == .opgg { return "OP.GG · " + (baseBuild?.patch ?? "") }
         if baseBuild != nil || !settings.useOPGG { return "Built-in builds" }
@@ -865,7 +866,7 @@ private extension Coordinator {
             let s = try await live.fetch()
             guard !Task.isCancelled else { return }
             handleSnapshot(s)
-            liveStatus = .connected
+            liveStatus = waitingForPlayer ? .waiting : .connected
             currentMode = s.gameData?.gameMode
         } catch let error as LiveClientError {
             guard !Task.isCancelled else { return }
