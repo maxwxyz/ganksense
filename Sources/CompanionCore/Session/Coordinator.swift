@@ -36,6 +36,15 @@ public final class Coordinator {
     public private(set) var waitingForPlayer = false
     public private(set) var suggestion: BuildSuggestion?
     public private(set) var threat: ThreatProfile?
+    public private(set) var buffReadings = [BuffReading]()
+
+    public func markBuff(_ crest: Crest, _ action: BuffMark) {
+        guard phase == .inGame, let game = session, let snapshot, liveStatus == .connected,
+              snapshot.isSummonersRift || snapshot.isPracticeTool, let time = snapshot.gameData?.gameTime,
+              time > 0, let me = snapshot.me, action != .collected || !me.isDead else { return }
+        game.timers.mark(crest, action, at: time)
+        buffReadings = game.timers.readings(snapshot, settings: settings)
+    }
     /// live goal badge; after the game, the final (latched) result until the next game starts.
     public private(set) var goalProgress: GoalProgress?
     /// at most one alert; each shows for spike alert duration (4 s), further alerts queue.
@@ -382,7 +391,10 @@ public final class Coordinator {
         if old.useOPGG != s.useOPGG { resetBuildSource() }
         if old.tilt != s.tilt { evaluateTilt() }
         if old.showJunglerLine != s.showJunglerLine, !s.showJunglerLine { jungler = nil }
-        if old.showGoldLead != s.showGoldLead, let game = session, snapshot != nil { recompute(game) }
+        if let game = session, let snapshot {
+            if old.showGoldLead != s.showGoldLead { recompute(game) }
+            else { buffReadings = game.timers.readings(snapshot, settings: s) }
+        }
         if old.goal != s.goal || old.goalTargets != s.goalTargets || old.goalMinutes != s.goalMinutes, let game = session {
             game.goalLatched = nil
             game.goalBefore = nil
@@ -1055,6 +1067,8 @@ private extension Coordinator {
 
     func recompute(_ game: GameSession) {
         guard let s = snapshot else { return }
+        let readings = game.timers.readings(s, settings: settings)
+        if readings != buffReadings { buffReadings = readings }
         advisor.inGame(s, env: adviceEnv)
         if let engine { updateBuildOutputs(game, snapshot: s, engine: engine) }
         // independent of the engine; assign only on change so an unchanged line never invalidates observers.
@@ -1194,6 +1208,7 @@ private extension Coordinator {
         goalProgress = nil
         suggestion = nil
         threat = nil
+        buffReadings = []
         jungler = nil
         goldLead = nil
         spikeTask?.cancel()

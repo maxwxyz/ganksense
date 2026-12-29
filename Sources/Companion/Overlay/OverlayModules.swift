@@ -508,3 +508,25 @@ struct MatchInsightsCard: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+struct BuffTimerCard: View {
+    let readings: [BuffReading]
+    @Environment(\.hudScale) private var k
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3 * k) {
+            Text("Buffs & objectives · est.").leagueLabel(scale: k, color: LeagueTheme.gold)
+            ForEach(readings, id: \.label) { timer in
+                HStack {
+                    Text(timer.label)
+                    Spacer()
+                    Text(timer.clock).monospacedDigit()
+                }
+                .foregroundStyle(timer.pickup ? LeagueTheme.teal : LeagueTheme.text)
+                .font(LeagueTheme.body(13 * k, .semibold))
+            }
+        }
+        .padding(8 * k)
+        .leaguePanel(scale: k)
+    }
+}

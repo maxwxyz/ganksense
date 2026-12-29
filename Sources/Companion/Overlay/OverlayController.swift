@@ -53,6 +53,7 @@ final class OverlayController {
             AppLog.app.notice("Tab \(held ? "held" : "released", privacy: .public)")
             self.refreshActive()
         }
+        tab.onMark = { [weak self] crest, action in self?.coordinator.markBuff(crest, action) }
         tab.onFrontmostChange = { [weak self] in self?.update() }
         observe()
         screenObserver = NotificationCenter.default.addObserver(
@@ -127,9 +128,11 @@ final class OverlayController {
             collapse()
         }
         // hold-tab only during a running game with league in front; otherwise the timer is stopped and tab ignored.
+        let buffs = settings.buffShortcuts && c.snapshot?.isHowlingAbyss == false && c.liveStatus == .connected
         tab.setActive(preview == .off && liveVisible && TabGate.isActive(
             phase: c.phase, hasActiveSnapshot: TabGate.isActiveSnapshot(c.snapshot),
-            gameFrontmost: tab.gameFrontmost, enabled: settings.showWhileHoldingTab))
+            gameFrontmost: tab.gameFrontmost, enabled: settings.showWhileHoldingTab || buffs),
+            tab: settings.showWhileHoldingTab, buffs: buffs)
 
         if preview != .off, var previewContent {
             if !settings.showJunglerLine { previewContent.jungler = nil }
@@ -164,6 +167,7 @@ final class OverlayController {
                 }
             }
             content.insights = MatchInsights(snapshot)
+            if c.liveStatus == .connected { content.timers = c.buffReadings }
             content.comparison = c.personalComparison
             detectTriggers(content: content)
             set(\.content, content)
@@ -294,7 +298,7 @@ final class OverlayController {
         let full = preview != .off ? !alertsDemo : moment != .alive
         let gold = (moment == .tab || moment == .dead) && full
         let pinGoal = moment == .alive && settings.pinGoal && state.content.goal != nil
-        if full || pinGoal || !alertTimers.isEmpty {
+        if full || pinGoal || !alertTimers.isEmpty || state.content.timers.contains(where: \.pickup) {
             collapseTask?.cancel(); collapseTask = nil
             var transaction = Transaction()
             transaction.disablesAnimations = !state.active
@@ -412,6 +416,8 @@ final class OverlayController {
         content.insights = MatchInsights(p.snapshot, previewDeath: previewMoment == .dead)
         Self.applyDebugVariant(to: &content)
         if previewARAM { Self.applyAramPreview(to: &content) }
+        else { content.timers = [.init(label: "Blue pickup", seconds: 32, pickup: true),
+                                 .init(label: "Dragon", seconds: 148, pickup: false)] }
         if let suggestion = p.suggestion {
             content.shopping = ShoppingPlan.components(target: suggestion.next.id, catalog: p.itemCatalog,
                                                        inventory: p.snapshot.me?.items.map(\.itemID) ?? [])

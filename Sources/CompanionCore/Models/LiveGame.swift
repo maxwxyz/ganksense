@@ -277,6 +277,7 @@ public struct GameEvent: Decodable, Sendable, Equatable {
     public var victim: String?
     public var assisters: [String]
     public var result: String?
+    public var dragonType: String?
 
     public init(id: Int, name: String, time: Double, killer: String? = nil, victim: String? = nil,
                 assisters: [String] = [], result: String? = nil) {
@@ -286,7 +287,7 @@ public struct GameEvent: Decodable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case id = "EventID", name = "EventName", time = "EventTime"
-        case killer = "KillerName", victim = "VictimName", assisters = "Assisters", result = "Result"
+        case killer = "KillerName", victim = "VictimName", assisters = "Assisters", result = "Result", dragonType = "DragonType"
     }
 
     public init(from decoder: Decoder) throws {
@@ -298,6 +299,7 @@ public struct GameEvent: Decodable, Sendable, Equatable {
         victim = c.lenient(String.self, .victim)
         assisters = c.lenient([String].self, .assisters) ?? []
         result = c.lenient(String.self, .result)
+        dragonType = c.lenient(String.self, .dragonType)
     }
 }
 

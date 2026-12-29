@@ -34,6 +34,11 @@ public struct Settings: Codable, Sendable, Equatable {
     public var showWhileHoldingTab: Bool
     /// show the item gold lead card on Tab and while dead.
     public var showGoldLead = true
+    public var showObjectiveTimers = true
+    public var buffShortcuts = false
+    public var pickupSeconds = 60
+    public var heldSeconds = 120
+    public var campSeconds = 300
     public var setupComplete = true
     public var useOPGG: Bool
     public var flashSlot = FlashSlot.keep
@@ -103,6 +108,7 @@ public struct Settings: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case overlayPreset, riftOrder, aramOrder
+        case showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
         case flashSlot
         case pinGoal, riftRails, aramRails
         case goal, goalTargets, goalMinutes, tilt, overlayEnabled, overlayCorner, overlayScale, useOPGG
@@ -135,6 +141,11 @@ public struct Settings: Codable, Sendable, Equatable {
         showJunglerLine = (try? c.decodeIfPresent(Bool.self, forKey: .showJunglerLine)) ?? d.showJunglerLine
         showWhileHoldingTab = (try? c.decodeIfPresent(Bool.self, forKey: .showWhileHoldingTab)) ?? d.showWhileHoldingTab
         showGoldLead = (try? c.decodeIfPresent(Bool.self, forKey: .showGoldLead)) ?? d.showGoldLead
+        showObjectiveTimers = (try? c.decode(Bool.self, forKey: .showObjectiveTimers)) ?? true
+        buffShortcuts = (try? c.decode(Bool.self, forKey: .buffShortcuts)) ?? false
+        pickupSeconds = min(180, max(5, (try? c.decode(Int.self, forKey: .pickupSeconds)) ?? d.pickupSeconds))
+        heldSeconds = min(300, max(5, (try? c.decode(Int.self, forKey: .heldSeconds)) ?? d.heldSeconds))
+        campSeconds = min(600, max(5, (try? c.decode(Int.self, forKey: .campSeconds)) ?? d.campSeconds))
         flashSlot = (try? c.decodeIfPresent(FlashSlot.self, forKey: .flashSlot)) ?? .keep
         bannerStyle = (try? c.decodeIfPresent(BannerStyle.self, forKey: .bannerStyle)) ?? d.bannerStyle
         autoAccept = (try? c.decodeIfPresent(Bool.self, forKey: .autoAccept)) ?? d.autoAccept

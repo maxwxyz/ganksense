@@ -22,9 +22,10 @@ struct OverlayContent: Equatable {
     var source: String?
     var comparison: String?
     var insights: MatchInsights?
+    var timers = [BuffReading]()
 
     var isEmpty: Bool {
-        insights == nil && goal == nil && suggestion == nil && adShare == nil && spike == nil && jungler == nil && augments.isEmpty
+        timers.isEmpty && insights == nil && goal == nil && suggestion == nil && adShare == nil && spike == nil && jungler == nil && augments.isEmpty
     }
 }
 
@@ -72,6 +73,7 @@ final class OverlayState {
                 guard allowed.contains(module) else { return false }
                 switch module {
                 case .insights: return c.insights != nil
+                case .timers: return !c.timers.isEmpty
                 case .goal: return c.goal != nil
                 case .nextBuy: return c.suggestion != nil
                 case .shopping: return !c.shopping.isEmpty
@@ -92,6 +94,7 @@ final class OverlayState {
             }
         }
         if pinGoal, c.goal != nil, !rows.contains(.goal) { rows.insert(.goal, at: 0) }
+        if c.timers.contains(where: \.pickup) { rows.insert(.timers, at: 0) }
         return rows
     }
 }
@@ -157,6 +160,8 @@ struct OverlayView: View {
     @ViewBuilder
     private func row(_ module: Module, _ c: OverlayContent) -> some View {
         switch module {
+        case .timers:
+            BuffTimerCard(readings: state.full ? c.timers : c.timers.filter(\.pickup))
         case .insights:
             if let insights = c.insights { MatchInsightsCard(insights: insights) }
         case .goal:

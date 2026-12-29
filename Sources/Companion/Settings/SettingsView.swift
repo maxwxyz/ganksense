@@ -359,6 +359,13 @@ private struct GeneralSettings: View {
 }
 
 private struct OverlaySettings: View {
+    private func duration(_ title: String, _ path: WritableKeyPath<AppSettings, Int>, maximum: Int) -> some View {
+        SettingRow(title: title) {
+            Stepper("\(model.coordinator.settings[keyPath: path])s", value: model.setting(path), in: 5...maximum, step: 5)
+                .monospacedDigit().fixedSize()
+        }
+    }
+
     @State private var arranging = false
     let model: AppModel
 
@@ -386,6 +393,19 @@ private struct OverlaySettings: View {
                        hint: "Compare equipped item values on Tab and while dead.") {
                 SettingSwitch(isOn: model.setting(\.showGoldLead))
             }
+        }
+        SettingsSection(header: "Buffs and objectives") {
+            SettingRow(title: "Dragon and Baron estimates", hint: "From public kill events. Check League’s minimap for the exact spawn.") {
+                SettingSwitch(isOn: model.setting(\.showObjectiveTimers))
+            }
+            RowDivider()
+            SettingRow(title: "Buff shortcuts", hint: "Option + 1 or 2 marks a red or blue drop. Option + 3 or 4 marks it collected. Only while playing. League can still use these keys.") {
+                SettingSwitch(isOn: model.setting(\.buffShortcuts))
+            }
+            RowDivider()
+            duration("Shared pickup", \.pickupSeconds, maximum: 180)
+            duration("Buff held", \.heldSeconds, maximum: 300)
+            duration("Camp respawn", \.campSeconds, maximum: 600)
         }
         SettingsSection(header: "Appearance") {
             SettingRow(title: "Content") {

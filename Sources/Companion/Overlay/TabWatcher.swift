@@ -2,7 +2,7 @@ import AppKit
 import Carbon.HIToolbox
 import CompanionCore
 
-/// hold-tab for the overlay. while enabled (see `tabgate`), samples whether tab is down at 20 hz with the public
+/// hold-tab for the overlay. while enabled (see `tabgate`), samples Tab or opt-in buff shortcuts at 20 Hz with the public
 /// `cgeventsource.keystate` api: no event tap, nothing synthesized and nothing recorded. needs no macos permission:
 /// no input monitoring prompt appears (checked with an ungranted test app). the timer exists only while enabled; otherwise nothing runs.
 ///
@@ -15,6 +15,10 @@ import CompanionCore
 @MainActor
 final class TabWatcher {
     var onChange: ((Bool) -> Void)?
+    var onMark: ((Crest, BuffMark) -> Void)?
+    private var watchTab = false
+    private var watchBuffs = false
+    private var previousMark: Int?
     private(set) var held = false
 
     private var timer: Timer?
@@ -56,7 +60,14 @@ final class TabWatcher {
     }
 
     /// starts or stops sampling. stopping drops the held state at once (reported through `onchange`).
-    func setActive(_ active: Bool) {
+    func setActive(_ active: Bool, tab: Bool, buffs: Bool) {
+        if watchTab != tab {
+            watchTab = tab
+            filter.reset()
+            report(false)
+        }
+        watchBuffs = buffs
+        if !active || !buffs { previousMark = nil }
         if active {
             guard timer == nil else { return }
             filter.reset()
@@ -78,6 +89,18 @@ final class TabWatcher {
     }
 
     private func tick() {
+        if watchBuffs && !simulate {
+            let flags = CGEventSource.flagsState(.combinedSessionState)
+            var key: Int?
+            if flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]) == .maskAlternate {
+                key = [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4].firstIndex {
+                    CGEventSource.keyState(.combinedSessionState, key: CGKeyCode($0))
+                }
+            }
+            if let key, previousMark != key { onMark?(key % 2 == 0 ? .red : .blue, key < 2 ? .dropped : .collected) }
+            previousMark = key
+        }
+        guard watchTab else { return }
         let (tabDown, modifierDown) = simulate ? simulatedSample() : Self.sample()
         report(filter.sample(tabDown: tabDown, modifierDown: modifierDown))
     }
