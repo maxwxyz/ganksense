@@ -40,10 +40,14 @@ public final class ScoutTracker {
     /// the game ended: drop the data but keep the once-per-game latch (the client may still report in progress).
     func clearData() {
         task?.cancel(); task = nil
+        if loadingRanks { loadingRanks = false }
+        clearPools()
+        if board != nil { board = nil }
+    }
+
+    func clearPools() {
         for t in poolTasks.values { t.cancel() }
         poolTasks = [:]
-        if loadingRanks { loadingRanks = false }
-        if board != nil { board = nil }
         if !pools.isEmpty { pools = [:] }
     }
 
