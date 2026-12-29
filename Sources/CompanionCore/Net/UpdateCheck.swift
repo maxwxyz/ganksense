@@ -5,8 +5,19 @@ import FoundationNetworking
 
 /// GitHub's "latest" endpoint excludes prereleases. Use the same public release feed as install.sh.
 public enum UpdateCheck {
-    public static let manifestURL = URL(string: "https://api.github.com/repos/maxwxyz/ganksense/releases?per_page=1")!
-    public static let command = "curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/install.sh | bash"
+    public static let repository = releaseRepository(
+        Bundle.main.object(forInfoDictionaryKey: "GankSenseReleaseRepository") as? String
+    )
+
+    static func releaseRepository(_ value: String?) -> String {
+        guard let value, value.wholeMatch(of: /[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+/) != nil else {
+            return "5phc78tgzt-ctrl/ganksense"
+        }
+        return value
+    }
+
+    public static let manifestURL = URL(string: "https://api.github.com/repos/\(repository)/releases?per_page=1")!
+    public static let command = "curl -fsSL https://raw.githubusercontent.com/\(repository)/main/scripts/install.sh | bash"
 
     private struct Release: Decodable {
         let tag_name: String

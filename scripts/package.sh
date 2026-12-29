@@ -11,11 +11,11 @@ cd "$(dirname "$0")/.."
 header "package" "release · $(uname -m)"
 
 GANKSENSE_NESTED=1 scripts/bundle.sh release
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "dist/GankSense Fork.app/Contents/Info.plist")"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "dist/ganksense.app/Contents/Info.plist")"
 
 rm -f dist/ganksense.zip dist/ganksense.zip.sha256
 # ditto keeps symlinks, permissions and the signature intact (plain zip can break the signature).
-run "Zipping" ditto -c -k --sequesterRsrc --keepParent "dist/GankSense Fork.app" dist/ganksense.zip
+run "Zipping" ditto -c -k --sequesterRsrc --keepParent "dist/ganksense.app" dist/ganksense.zip
 (cd dist && shasum -a 256 ganksense.zip > ganksense.zip.sha256)
 SHA="$(cut -d' ' -f1 dist/ganksense.zip.sha256)"
 done_line "Checksum" "sha256 ${SHA:0:12}…"

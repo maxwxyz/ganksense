@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Standalone remover for this fork only. Explicit --purge also erases the current user's data.
+# Both distributions share the same app and data. Only --purge deletes user data.
 set -euo pipefail
 
-APP="GankSense Fork.app"
-BUNDLE_ID="io.github.maxwxyz.ganksense"
+APP="ganksense.app"
+BUNDLE_ID="app.ganksense.ganksense"
 
 fail() { printf 'Uninstall stopped. %s\n' "$*" >&2; exit 1; }
-running() { pgrep -u "$UID" -f '/GankSense Fork\.app/Contents/MacOS/ganksense( |$)' >/dev/null; }
-quit_fork() {
+running() { pgrep -u "$UID" -f '/ganksense\.app/Contents/MacOS/ganksense( |$)' >/dev/null; }
+quit_app() {
   if running; then
     osascript -e "tell application id \"$BUNDLE_ID\" to quit" >/dev/null 2>&1 || true
     for _ in {1..20}; do running || return 0; sleep 0.3; done
-    fail "Quit GankSense Fork and run the uninstaller again."
+    fail "Quit ganksense and run the uninstaller again."
   fi
 }
 
@@ -30,7 +30,7 @@ purge_data() {
   defaults delete "$BUNDLE_ID" >/dev/null 2>&1 || true
   defaults -currentHost delete "$BUNDLE_ID" >/dev/null 2>&1 || true
   for path in \
-    "$lib/Application Support/$BUNDLE_ID" "$lib/Caches/$BUNDLE_ID" \
+    "$lib/Application Support/ganksense" "$lib/Caches/ganksense" "$lib/Caches/$BUNDLE_ID" \
     "$lib/Preferences/$BUNDLE_ID.plist" "$lib/Preferences/ByHost/$BUNDLE_ID".*.plist \
     "$lib/Saved Application State/$BUNDLE_ID.savedState" "$lib/HTTPStorages/$BUNDLE_ID" \
     "$lib/HTTPStorages/$BUNDLE_ID.binarycookies" "$lib/Cookies/$BUNDLE_ID.binarycookies" \
@@ -42,11 +42,16 @@ purge_data() {
   temp="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)"
   if [[ "$temp" = /* && "$temp" != / ]]; then
     remove_owned "$temp/$BUNDLE_ID"
-    for path in "$temp/$BUNDLE_ID-demo-"* "$temp/$BUNDLE_ID-popover-preview-"*; do
+    # The cache uses this fallback when the standard Caches location is unavailable.
+    if [ -d "$temp/ganksense" ] && [ ! -L "$temp/ganksense" ]; then
+      for path in ddragon opgg icons; do remove_owned "$temp/ganksense/$path"; done
+      rmdir "$temp/ganksense" 2>/dev/null || true
+    fi
+    for path in "$temp/ganksense-demo-"* "$temp/ganksense-popover-preview-"*; do
       if [[ "$path" =~ -[0-9A-Fa-f]{8}-([0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}$ ]]; then remove_owned "$path"; fi
     done
   fi
-  printf 'Removed fork settings, history, notes and caches for this macOS user.\n'
+  printf 'Removed shared ganksense settings, history, notes and caches for this macOS user.\n'
 }
 
 main() {
@@ -67,17 +72,22 @@ main() {
     [ "$actual" = "$BUNDLE_ID" ] || fail "Refusing to remove a different app at $app"
     codesign --verify --deep --strict "$app" || fail "Cannot verify the installed app."
   done
-  quit_fork
+  quit_app
   for dir in "${dirs[@]}"; do
     app="$dir/$APP"
     [ -d "$app" ] || continue
-    "$app/Contents/MacOS/ganksense" --prepare-uninstall || fail "Could not unregister the login item. Turn off Launch at login and retry."
+    # Older builds ignore the option and would launch the app instead.
+    if [ "$(plutil -extract GankSenseSupportsUninstall raw -o - "$app/Contents/Info.plist" 2>/dev/null || true)" = true ]; then
+      "$app/Contents/MacOS/ganksense" --prepare-uninstall || fail "Could not unregister the login item. Turn off Launch at login and retry."
+    else
+      printf 'Older build detected. Check Login Items and Notifications in System Settings.\n' >&2
+    fi
     remove_owned "$app"
   done
   if [ "$purge" = 1 ]; then
     purge_data
   else
-    printf 'Kept your settings and game history. Use --purge to erase them too.\n'
+    printf 'Kept your settings and game history. Use --purge to erase the data shared by both versions.\n'
   fi
 }
 

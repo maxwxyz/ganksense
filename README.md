@@ -1,6 +1,6 @@
-# GankSense Fork
+# ganksense
 
-[Download for Mac](https://github.com/maxwxyz/ganksense/releases) · [Install or update](#install-or-update-ganksense-fork) · [Uninstall](#uninstall)
+[Download for Mac](https://github.com/maxwxyz/ganksense/releases) · [Install or update](#install-or-update-ganksense) · [Uninstall](#uninstall)
 
 A small macOS menu bar app for League of Legends. It helps from queue to post-game: it scouts the lobby, suggests runes and builds in champ select, shows a quiet overlay during the game and explains your deaths afterwards.
 
@@ -71,9 +71,11 @@ Builds come from OP.GG when "Use OP.GG builds" is on (Settings > General). With 
 - macOS 26 or later, Apple Silicon
 - League of Legends in any window mode (Full Screen, Borderless or Windowed)
 
-## Install or update GankSense Fork
+## Install or update ganksense
 
-This fork is for **Apple Silicon and macOS 26 or newer**. For a graphical install, open [the fork’s releases](https://github.com/maxwxyz/ganksense/releases), download **ganksense.dmg** and drag **GankSense Fork.app** into Applications. For an update, quit the app and replace the old copy. The app is ad hoc signed and has not been notarized by Apple. Gatekeeper may block opening it.
+This fork is for **Apple Silicon and macOS 26 or newer**. For a graphical install, open [the fork’s releases](https://github.com/maxwxyz/ganksense/releases), download **ganksense.dmg** and drag **ganksense.app** into Applications. For an update, quit the app and replace the old copy. The app is ad hoc signed and has not been notarized by Apple. Gatekeeper may block opening it.
+
+**This build replaces an existing upstream installation.** Both versions use the same app name, bundle ID and data folder. Quit before switching builds. Back up `~/Library/Application Support/ganksense` first if you plan to switch back. Older builds may omit new settings, private notes and monthly history files or overwrite fields they do not recognize.
 
 ### Install or update in Terminal
 
@@ -95,7 +97,7 @@ Review [uninstall.sh](scripts/uninstall.sh). To remove just the app and keep set
 curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/uninstall.sh | bash
 ```
 
-For a **clean uninstall**, the following command also permanently deletes this fork’s settings, game history, private notes, backups, caches and saved window state for the current Mac user.
+**Clean uninstall permanently deletes the data shared by upstream and this fork** for the current Mac user. This includes settings, game history, private notes, app-created backups, caches and saved window state. Run this only if you want to erase both versions’ data.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/uninstall.sh | bash -s -- --purge
@@ -103,13 +105,13 @@ curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/unin
 
 Use the uninstaller before moving the app to Trash so it can unregister its login item and clear its notifications. It checks both Applications folders. For a custom location, set `GANKSENSE_DIR` to the absolute path of the folder containing the app. No administrator password is requested.
 
-Starting with **v0.2.1-preview.2**, this fork uses its own app bundle and data folders. The uninstaller leaves upstream and the older shared preview untouched. It also leaves downloaded installers, macOS-managed logs and permission records, and any rune pages, spells or item sets you applied inside League. Review those changes in the League client.
+For older builds without cleanup support, check Login Items and Notifications in System Settings. Downloaded installers, macOS-managed logs and permission records, other users’ files and any rune pages, spells or item sets applied in League stay in place.
 
 ## Privacy
 
 ganksense only uses Riot's official local APIs and public static data. It does not read game memory, does not press keys or move the mouse, and has no accounts and no telemetry.
 
-- **Local data** in `~/Library/Application Support/io.github.maxwxyz.ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
+- **Local data** in `~/Library/Application Support/ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
 - **Riot:** public item and champion data from `ddragon.leagueoflegends.com`.
 - **GitHub** provides the latest public release information once a day. The request contains no data about you or your games, though like any web request it shows your IP address. You can turn it off with "Check for updates" in Settings > General.
 - **OP.GG** (only with "Use OP.GG builds" on): your champion, role and game mode for builds; the lane opponent for matchup tips; the ARAM augment list. When you open a player's row on the scout card, that player's Riot ID and region are sent once to load their champion pool. Nothing from OP.GG is cached under a player's name.

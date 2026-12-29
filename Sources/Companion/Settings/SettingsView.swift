@@ -352,7 +352,7 @@ private struct GeneralSettings: View {
         }
     }
 
-    private static let privacyURL = URL(string: "https://github.com/maxwxyz/ganksense#privacy") ?? URL(filePath: "/")
+    private static let privacyURL = URL(string: "https://github.com/\(UpdateCheck.repository)#privacy") ?? URL(filePath: "/")
     private static var version: String {
         AppModel.appVersion ?? "dev"
     }

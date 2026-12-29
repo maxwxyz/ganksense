@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# builds the fork app in dist/: swift build, app bundle layout, liquid glass icon, ad-hoc signature.
+# builds the app in dist/: swift build, app bundle layout, liquid glass icon, ad-hoc signature.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/style.sh
 . scripts/lib/style.sh
 
 CFG="${1:-debug}"
-APP="dist/GankSense Fork.app"
+APP="dist/ganksense.app"
 [ -n "${GANKSENSE_NESTED:-}" ] || header "bundle" "$CFG"
 
 build=(swift build -c "$CFG")
@@ -18,6 +18,10 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/ganksense" "$APP/Contents/MacOS/ganksense"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+# A build from another repository must check that repository for updates.
+repository="${GITHUB_REPOSITORY:-$(sed -n 's/^REPO="\(.*\)"$/\1/p' scripts/install.sh)}"
+[[ "$repository" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]] || { echo "Invalid release repository" >&2; exit 1; }
+/usr/libexec/PlistBuddy -c "Add :GankSenseReleaseRepository string $repository" "$APP/Contents/Info.plist"
 if [[ "${GITHUB_REF_TYPE:-}" == tag && "${GITHUB_REF_NAME:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]]; then
   /usr/libexec/PlistBuddy -c "Add :GankSenseReleaseVersion string ${GITHUB_REF_NAME#v}" "$APP/Contents/Info.plist"
 fi

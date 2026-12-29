@@ -201,7 +201,7 @@ public actor Store {
 
     /// ~/library/application support/<app name>/
     public static var defaultDirectory: URL {
-        applicationSupport.appendingPathComponent(AppInfo.bundleID, isDirectory: true)
+        applicationSupport.appendingPathComponent(AppInfo.name, isDirectory: true)
     }
 
     private static var applicationSupport: URL {
