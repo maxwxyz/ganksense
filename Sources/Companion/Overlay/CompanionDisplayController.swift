@@ -360,6 +360,12 @@ private struct CompanionBoard: View {
         }
     }
 
+    private func mostValuableItem(_ row: MatchRow) -> String? {
+        guard let catalog = c.itemCatalog else { return nil }
+        return row.items.compactMap { catalog.item($0) }.filter { $0.goldTotal > 0 }
+            .max { $0.goldTotal < $1.goldTotal }?.name
+    }
+
     private func roster(_ title: String, players: [Player]) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).leagueLabel(color: LeagueTheme.gold, size: 12)
@@ -386,7 +392,11 @@ private struct CompanionBoard: View {
                     }
                     HStack(spacing: 4) {
                         ForEach(Array(row.items.enumerated()), id: \.offset) { _, id in
-                            ItemIcon(url: model.itemIconURL(id), size: 23, frameColor: LeagueTheme.bronze)
+                            ItemIcon(url: model.itemIconURL(id), size: 23, frameColor: LeagueTheme.bronze,
+                                     itemName: c.itemCatalog?.item(id)?.name ?? String(id))
+                        }
+                        if let name = mostValuableItem(row) {
+                            Text(name).font(.caption).foregroundStyle(LeagueTheme.muted)
                         }
                     }.frame(height: 23)
                 }
