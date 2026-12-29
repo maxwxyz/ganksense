@@ -1204,7 +1204,10 @@ private extension Coordinator {
                                        gameTime: gameTime, classifier: engine.classifier)
         ensureBaseBuild(game, snapshot: s, engine: engine)
         ensureAugments(game, snapshot: s, engine: engine)
-        // A missing inventory is not an empty shop. Revalidate the saved queue on recovery.
+        let alerts = game.spikes.update(s, catalog: engine.catalog)
+        game.logSpikes(alerts, at: gameTime)
+        enqueueSpikes(alerts)
+        // Revalidate the saved queue once the inventory is available.
         guard let me = s.me, me.hasInventory else {
             if !itemQueue.isEmpty { itemQueue = [] }
             if !itemOptions.isEmpty { itemOptions = [] }
@@ -1226,9 +1229,6 @@ private extension Coordinator {
         if itemQueue != queue { itemQueue = queue }
         game.shoppingList = queue.map(\.id)
         if options != itemOptions { itemOptions = options }
-        let alerts = game.spikes.update(s, catalog: engine.catalog)
-        game.logSpikes(alerts, at: gameTime)
-        enqueueSpikes(alerts)
     }
 
     func updateGoal(_ game: GameSession) {
