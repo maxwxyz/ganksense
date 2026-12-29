@@ -31,6 +31,12 @@ jobs:
             [[ "${GITHUB_REF_NAME%%-*}" == "v$version" ]]
             export GANKSENSE_RELEASE_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/ganksense.zip"
           fi
+          # An untagged test package identifies itself in Status. This branch
+          # never publishes a release or changes the public download feed.
+          if [[ "$GITHUB_REF" == refs/heads/integration/preview8-test ]]; then
+            version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)"
+            /usr/libexec/PlistBuddy -c "Add :GankSenseReleaseVersion string $version-preview.8" Resources/Info.plist
+          fi
           GANKSENSE_ARCH=arm64 ./scripts/package.sh
           ./scripts/dmg.sh
       - name: Test install, update and clean uninstall in a temporary home

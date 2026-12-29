@@ -19,6 +19,7 @@ final class CompanionDisplayController {
     private let model: AppModel
     private var window: NSPanel?
     private var manualWindow: NSWindow?
+    private var closeObserver: NSObjectProtocol?
 
     func showWindow() {
         let board = manualWindow ?? {
@@ -30,10 +31,16 @@ final class CompanionDisplayController {
             w.isReleasedWhenClosed = false
             w.center()
             manualWindow = w
+            closeObserver = NotificationCenter.default.addObserver(
+                forName: NSWindow.willCloseNotification, object: w, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.model.manualCompanionOpen = false }
+            }
             return w
         }()
         NSApp.activate()
         board.makeKeyAndOrderFront(nil)
+        model.manualCompanionOpen = true
     }
 
     private func eligible(_ c: Coordinator) -> Bool {
@@ -70,6 +77,8 @@ final class CompanionDisplayController {
     func stop() {
         running = false
         GameScreen.companionScreen = nil
+        if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
+        model.manualCompanionOpen = false
         if let observer { NotificationCenter.default.removeObserver(observer) }
         tracking?.cancel()
         window?.orderOut(nil)

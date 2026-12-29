@@ -131,7 +131,14 @@ final class TabWatcher {
                 onQuickCommand?(command)
             }
         }
-        if watchPointer && !simulate && quickOpen?() != true { onPointer?() }
+        // Typing in the settings window must not open shopping cards, toggle
+        // the scoreboard or record a game mark. Resume on a fresh press.
+        if quickOpen?() == true {
+            filter.reset()
+            report(false)
+            return
+        }
+        if watchPointer && !simulate { onPointer?() }
         if watchLane && !simulate {
             let flags = CGEventSource.flagsState(.combinedSessionState)
             var key: Int?

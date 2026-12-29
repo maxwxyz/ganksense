@@ -26,7 +26,10 @@ sed -e "s|^RELEASE_URL=\"\"|RELEASE_URL=\"$URL\"|" -e "s|^RELEASE_SHA256=\"\"|RE
 cp scripts/uninstall.sh dist/uninstall.sh
 chmod +x dist/install.sh dist/uninstall.sh
 done_line "Writing install.sh and uninstall.sh" "${URL:-no release url}"
-if [[ "${GITHUB_REF_TYPE:-}" == tag ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+# Keep the manifest in sync with the signed app, including untagged preview builds.
+if release_version="$(/usr/libexec/PlistBuddy -c 'Print GankSenseReleaseVersion' "dist/ganksense.app/Contents/Info.plist" 2>/dev/null)"; then
+  VERSION="$release_version"
+fi
 printf '{"version":"%s"}\n' "$VERSION" > dist/version.json
 [ -n "$URL" ] || warn_line "GANKSENSE_RELEASE_URL not set: dist/install.sh will use the most recent published GitHub release."
 

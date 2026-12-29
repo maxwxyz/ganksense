@@ -55,7 +55,7 @@ public enum PersonalPace {
 
     static func line(snapshot: LiveGameSnapshot, champion: String, role: Role?, records: [GameRecord],
                      catalog: ItemCatalog?, gold: Bool) -> String? {
-        guard snapshot.isRecordable, let me = snapshot.me, me.isDead, gold || me.hasCreepScore,
+        guard snapshot.isRecordable, let me = snapshot.me, snapshot.localPlayerDead, gold || me.hasCreepScore,
               let seconds = snapshot.gameData?.gameTime.rounded(.down),
               let typical = baseline(records, champion: champion, role: role, value: {
                   reading($0, time: seconds, gold: gold)

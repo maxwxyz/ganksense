@@ -45,7 +45,7 @@ struct BuffTimers {
     }
 
     mutating func readings(_ snapshot: LiveGameSnapshot, settings: Settings) -> [BuffReading] {
-        guard snapshot.isSummonersRift || snapshot.isPracticeTool, let me = snapshot.me,
+        guard snapshot.isSummonersRift || snapshot.isPracticeTool, snapshot.me != nil,
               let now = snapshot.gameData?.gameTime, now > 0 else { return [] }
         var result = [BuffReading]()
         func add(_ label: String, _ start: Double?, _ duration: Int, pickup: Bool = false) {
@@ -53,9 +53,10 @@ struct BuffTimers {
                   let seconds = Int(exactly: (start + Double(duration) - now).rounded(.up)), seconds > 0 else { return }
             result.append(BuffReading(label: label, seconds: seconds, pickup: pickup))
         }
+        let dead = snapshot.localPlayerDead
         for crest in Crest.allCases {
             guard var marks = marks[crest] else { continue }
-            if me.isDead { marks.collected = nil }
+            if dead { marks.collected = nil }
             self.marks[crest] = marks
             add(crest.rawValue + " pickup", marks.dropped, settings.pickupSeconds, pickup: true)
             add(crest.rawValue + " held", marks.collected, settings.heldSeconds)

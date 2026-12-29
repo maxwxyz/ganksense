@@ -28,6 +28,7 @@ final class AppModel {
 
     /// A filtered foreground-game hold shared by the HUD and both companion windows.
     var companionTabHeld = false
+    var manualCompanionOpen = false
     @ObservationIgnored var openCompanion: (() -> Void)?
     @ObservationIgnored var openHistory: (() -> Void)?
     @ObservationIgnored var openGameReview: ((GameRecord) -> Void)?

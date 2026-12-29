@@ -67,7 +67,7 @@ struct InGameSection: View {
                             Spacer()
                             Button("Drop") { coordinator.markBuff(crest, .dropped) }
                             Button("Taken") { coordinator.markBuff(crest, .collected) }
-                                .disabled(snapshot.me?.isDead == true)
+                                .disabled(snapshot.localPlayerDead)
                             Button("Camp") { coordinator.markBuff(crest, .camp) }
                             Button("Clear") { coordinator.markBuff(crest, .clear) }
                         }.controlSize(.small)
