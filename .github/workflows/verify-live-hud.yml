@@ -1,0 +1,69 @@
+name: Verify macOS death panels
+on:
+  push:
+    branches: [ci/verify-live-hud]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: macos-26-intel
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Exercise panel visibility and shopping with the bundled game replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Runner-only instrumentation. No real client, credentials or keyboard input.
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          f = Path("Sources/CompanionCore/Resources/Fixtures/demo_timeline.json")
+          data = json.loads(f.read_text())
+          second, = [s for s in data["steps"] if s.get("t") == 830]
+          second["players"]["Jinx"]["items"] = [3006, 3031, 3032, 3036, 3046, 3072]
+          f.write_text(json.dumps(data))
+          f = Path("Sources/Companion/Overlay/OverlayController.swift")
+          original = f.read_text()
+          assert original.count("    func start() {") == 1
+          f.write_text(original.replace("    func start() {", "    func start() {\n        verifyDemo()"))
+          PY
+          cat >> Sources/Companion/Overlay/OverlayController.swift <<'SWIFT'
+
+          extension OverlayController {
+              func verifyDemo() {
+                  precondition(model.isDemo)
+                  Task { @MainActor in
+                      var first = false, respawn = false
+                      for _ in 0..<600 {
+                          try? await Task.sleep(for: .milliseconds(150))
+                          guard let time = coordinator.snapshot?.gameData?.gameTime else { continue }
+                          if time == 810, first, state.moment == .alive, !state.full { respawn = true }
+                          guard time == 780 || time == 830, shown, state.active, state.full,
+                                state.moment == .dead, !tabHeld, let card = state.content.insights, card.dead,
+                                state.visibleCards.contains(.insights) else { continue }
+                          let stack = state.rails.main.cards.contains(.insights) ? state.rails.main : state.rails.opposite
+                          let window = state.rails.main.cards.contains(.insights) ? panel : otherPanel
+                          guard stack.cards.contains(.insights), window.isVisible, !window.frame.isEmpty,
+                                window.alphaValue > 0.9, window.ignoresMouseEvents, !window.canBecomeKey,
+                                NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) else { continue }
+                          if time == 780, !first, card.respawnSeconds == 22, card.gold == 2050,
+                             state.visibleCards.contains(.nextBuy), state.content.suggestion != nil {
+                              first = true
+                              print("Verified death with 22s, 2050 gold, a next purchase and a visible click-through panel")
+                          }
+                          if time == 830, first, respawn, card.respawnSeconds == 24, state.content.suggestion == nil {
+                              print("Verified respawn and a second visible death panel with a full build and no purchase")
+                              exit(0)
+                          }
+                      }
+                      print("Timed out. First death \(first), respawn \(respawn), active \(state.active), moment \(state.moment)")
+                      exit(1)
+                  }
+              }
+          }
+          SWIFT
+          ./scripts/bundle.sh debug
+          dist/ganksense.app/Contents/MacOS/ganksense --demo
