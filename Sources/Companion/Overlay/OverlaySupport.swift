@@ -10,6 +10,7 @@ enum GameScreen {
     struct Area {
         let frame: NSRect
         let visible: NSRect
+        var display: CGDirectDisplayID?
     }
 
     static func displayID(_ screen: NSScreen) -> CGDirectDisplayID? {
@@ -87,7 +88,9 @@ enum GameScreen {
         let b = CGDisplayBounds(display)
         let frame = NSRect(x: b.minX, y: primaryHeight - b.maxY, width: b.width, height: b.height)
         let screen = NSScreen.screens.first { displayID($0) == display && $0.frame == frame }
-        return Area(frame: frame, visible: screen?.visibleFrame ?? frame)
+        // The visible frame can be empty for the first few ticks after a Space change.
+        let visible = screen?.visibleFrame.intersection(frame) ?? frame
+        return Area(frame: frame, visible: visible.isEmpty ? frame : visible, display: display)
     }
 }
 

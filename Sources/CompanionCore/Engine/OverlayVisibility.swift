@@ -24,6 +24,18 @@ public enum OverlayVisibility {
         !gameFrontmost && !preview && !demo
     }
 
+    /// The HUD can stay active for the whole game. A mode change must also
+    /// bring the panels forward when neither the frame nor the alpha changed.
+    package static func raisePanels(active: Bool, from: OverlayMoment, to: OverlayMoment) -> Bool {
+        !active || from != to
+    }
+
+    /// AppKit considers a window visible even when another window obscures it.
+    package static func needsFront(transition: Bool, moved: Bool, ordered: Bool,
+                                   activeSpace: Bool, opaque: Bool, exposed: Bool) -> Bool {
+        transition || moved || !ordered || !activeSpace || !opaque || !exposed
+    }
+
     public static func shouldShow(tabHeld: Bool, boostActive: Bool, deadWithGold: Bool) -> Bool {
         tabHeld || boostActive || deadWithGold
     }

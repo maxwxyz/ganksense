@@ -426,13 +426,24 @@ private struct OverlaySettings: View {
 
     var body: some View {
         SettingsSection(header: "In game") {
-            SettingRow(title: "Show overlay in game") {
+            SettingRow(title: "Show overlay in game",
+                       hint: "When off, the second display can still switch views on Tab.") {
                 SettingSwitch(isOn: model.setting(\.overlayEnabled))
             }
             RowDivider()
             SettingRow(title: "Game display",
                        hint: "Automatic follows League. If a full-screen game hides its window, choose the monitor where you play.") {
                 GameDisplayPicker(model: model)
+            }
+            RowDivider()
+            SettingRow(title: "Restore game HUD",
+                       hint: "Enable the HUD and Tab, and add the three suggested pins. Keeps your displays and extra cards.") {
+                Button("Restore HUD") {
+                    var settings = model.coordinator.settings
+                    settings.restoreGameHUD()
+                    model.coordinator.updateSettings(settings)
+                    if model.canPreviewOverlays { model.previewLayout?(false, .tab) }
+                }
             }
             RowDivider()
             SettingRow(title: "Keep goal visible in lane") {

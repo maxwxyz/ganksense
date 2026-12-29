@@ -16,6 +16,8 @@ Open the **display icon** in the menu bar popover to keep a resizable window on 
 
 **Game display** in Overlay settings can pin the HUD to a particular monitor. Automatic follows the League process and remembers its last visible display while the same game is running. The companion window has a separate display preference. The recent overlay history under Status shows the display number.
 
+**If only the companion responds to Tab**, select your League monitor under **Settings → Overlay → Game display**. Choose **Restore HUD** to enable the game overlay, Tab, the jungle line and the three suggested pins. It keeps both display selections and any extra pins. Outside a game it also previews the layout. With League in front, hold Tab for both side panels and release for pinned cards. If they stay hidden, check **Settings → Status → Overlay activity → Recent changes** for the last game display and any covered panels. Opening settings itself hides the live HUD. Try Borderless if exclusive fullscreen prevents other windows from appearing.
+
 **Shopping cards** toggle on the standard P key while League is in front. Escape dismisses them. They time out after 20 seconds, since mouse clicks and custom shop shortcuts are invisible to the live feed. The death view takes priority and keeps shopping advice available until respawn. Try the Death and Shop previews under Status outside a match.
 
 **The League shop** has its own Item Sets tab. Applying a set in draft updates the ganksense set for that map and champion. The local purchase queue never clicks, buys, changes the shop tab or edits the client's current shopping queue.

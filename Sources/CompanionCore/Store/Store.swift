@@ -24,6 +24,15 @@ public struct Settings: Codable, Sendable, Equatable {
     public var laneShortcuts = false
     public var clickToPin = true
     public var wardAllRoles = false
+    /// Explicit recovery from the companion-only setup. Keep the requested game
+    /// monitor, companion, layout, and any extra pins the player has selected.
+    package mutating func restoreGameHUD() {
+        overlayEnabled = true
+        showWhileHoldingTab = true
+        showJunglerLine = true
+        persistentCards.formUnion(OverlayModule.recommended)
+    }
+
     private var pinnedCards = OverlayModule.recommended
     package var persistentCards: Set<OverlayModule> {
         get {
