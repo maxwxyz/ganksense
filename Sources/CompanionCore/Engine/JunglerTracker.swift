@@ -82,16 +82,17 @@ public struct JunglerTracker: Sendable {
             let secs = Int((max(jungler.respawnTimer, 0) / 5).rounded(.up)) * 5
             return JunglerStatus(champion: name, state: .dead(seconds: max(secs, 5)))
         }
+        let roster = LiveRoster(snapshot.allPlayers)
         let now = snapshot.gameData?.gameTime ?? 0
 
         var best: (time: Double, place: JunglerStatus.Place)?
         for e in snapshot.events {
             guard e.time <= now + 1, now - e.time <= Self.maxAge else { continue }
             // only an event the jungler took part in: a teammate's dragon says nothing about them.
-            guard jungler.isSameAs(e.killer) || e.assisters.contains(where: { jungler.isSameAs($0) }) else { continue }
+            guard roster.resolve(e.killer).player == jungler || e.assisters.contains(where: { roster.resolve($0).player == jungler }) else { continue }
             var place: JunglerStatus.Place?
             if e.name == "ChampionKill" {
-                let victim = snapshot.allPlayers.first { $0.isSameAs(e.victim) }
+                let victim = roster.resolve(e.victim).player
                 place = (e.time < Self.laningEnd ? Self.lane(of: victim) : nil) ?? .fighting
             } else {
                 place = Self.objectiveEvents[e.name]
