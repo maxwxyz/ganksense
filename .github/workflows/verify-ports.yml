@@ -30,6 +30,17 @@ jobs:
               selected=next(row for row in catalog["setData"] if row["mutator"]=="TFTSet"+str(current))
               units={row["apiName"] for row in selected["champions"]}
               names=set(selected["items"])
+              from pathlib import Path
+              assets=Path("schema")
+              assets.mkdir(exist_ok=True)
+              def pick(row,keys):
+                  return {k:row[k] for k in keys.split() if k in row}
+              relevant=names.union(selected["augments"])
+              normalized=pick(selected,"number mutator items augments")
+              normalized["champions"]=[pick(r,"apiName name cost stats range traits role tileIcon squareIcon") for r in selected["champions"]]
+              normalized["traits"]=[pick(r,"apiName name effects") for r in selected["traits"]]
+              dataset={"setData":[normalized],"items":[pick(r,"apiName name isAugment tier icon composition") for r in catalog["items"] if r.get("apiName") in relevant]}
+              (assets/"set.json").write_text(json.dumps(dataset))
               print("Set",current,len(units),"units",len(names),"items")
               for row in catalog["items"]:
                   if row.get("apiName") in names and row.get("icon") and row.get("composition"):
@@ -47,8 +58,17 @@ jobs:
               res=json.loads(raw)["result"]
               assert not res.get("isError")
               value=res.get("structuredContent") or res["content"][0]["text"]
-              print(tool, len(raw), "public schema",json.dumps(value)[:1750])
+              if units:
+                  (assets/(tool+".json")).write_text(value if isinstance(value,str) else json.dumps(value))
+              print(tool,len(raw))
+
           probe("tft_list_meta_decks",{"lang":"en_US"})
           if "DA_19_Ahri" in units: probe("tft_get_champion_item_build",{"champion_id":"DA_19_Ahri"})
           if "DA_InfinityEdge" in names: probe("tft_list_champions_for_item",{"item_id":"DA_InfinityEdge"})
           PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-tft-contracts
+          path: schema/*.json
+          retention-days: 1
+          if-no-files-found: error
