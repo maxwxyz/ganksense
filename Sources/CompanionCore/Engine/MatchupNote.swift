@@ -1,6 +1,14 @@
 import Foundation
 
 extension GameRecord {
+    /// The timeline can arrive after a player edits or clears a note, or deletes the entire history.
+    func enriching(_ history: [GameRecord]) -> GameRecord? {
+        guard let current = history.first(where: { $0.id == id }) else { return nil }
+        var result = self
+        result.note = current.note
+        return result
+    }
+
     public static let noteLimit = 200
 
     public mutating func setNote(_ text: String) {

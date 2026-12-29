@@ -1102,9 +1102,9 @@ private extension Coordinator {
         if !record.isVoid, let source = client as? PostGameSource,
            let key = championCatalog?.champion(id: record.champion)?.key {
             reviewLoader.load(record, championKey: key, client: source, sleep: sleep) { [weak self] updated in
-                guard let self, self.records.contains(where: { $0.id == updated.id }) else { return }
-                self.save(updated)
-                if self.pendingReview?.id == updated.id { self.pendingReview = updated }
+                guard let self, let enriched = updated.enriching(self.records) else { return }
+                self.save(enriched)
+                if self.pendingReview?.id == enriched.id { self.pendingReview = enriched }
             }
         }
         resetAfterGame(game, goalResult: record.goalResult)
