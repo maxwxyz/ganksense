@@ -59,6 +59,7 @@ jobs:
                                   guard let window = NSApp.windows.first(where: { $0.title == title && $0.isVisible }),
                                         let view = window.contentView, view.bounds.width >= (title == "Settings" ? 350 : 600),
                                         view.bounds.height >= 340 else { fatalError("Missing or undersized companion window") }
+                                  if title == "GankSense" { precondition(view.bounds.height <= 500) }
                                   view.layoutSubtreeIfNeeded()
                                   if let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                                       view.cacheDisplay(in: view.bounds, to: image)
@@ -93,6 +94,43 @@ jobs:
                               tab.onShopChange?()
                               precondition(state.moment == .alive)
                               print("Verified return to in-lane mode after shop dismissal")
+                              tabHeld = true
+                              refreshActive()
+                              try? await Task.sleep(for: .milliseconds(650))
+                              guard let screen = panel.screen, let left = otherPanel.screen,
+                                    screen == left, panel.frame.midX > screen.frame.midX,
+                                    otherPanel.frame.midX < screen.frame.midX, state.moment == .tab,
+                                    state.visibleCards.contains(.timers), state.visibleCards.contains(.vision),
+                                    state.visibleCards.contains(.insights), state.visibleCards.contains(.nextBuy)
+                              else { fatalError("Missing either side of the Tab HUD") }
+                              for (w, stack) in [(panel,state.rails.main), (otherPanel,state.rails.opposite)] {
+                                  guard w.isVisible, w.isOnActiveSpace, !stack.cards.isEmpty, w.alphaValue > 0.9,
+                                        screen.frame.insetBy(dx: -2, dy: -2).contains(w.frame),
+                                        w.ignoresMouseEvents, !w.canBecomeKey else { fatalError("Bad panel placement") }
+                              }
+                              print("Verified both left and right panels on Tab, including active Space, opacity and placement")
+                              guard let blue = state.buffBounds[.blue], let timer = state.bounds[.timers],
+                                    timer.contains(CGPoint(x: blue.midX, y: blue.midY)),
+                                    let insight = state.bounds[.insights] else { fatalError("Missing timer hit areas") }
+                              func tap(_ r: CGRect, _ card: OverlayModule) {
+                                  let w = state.rails.main.cards.contains(card) ? panel : otherPanel
+                                  let pos = CGPoint(x: w.frame.minX + r.midX, y: w.frame.maxY - r.midY)
+                                  handlePointer(pos, pressed: false)
+                                  handlePointer(pos, pressed: true)
+                                  handlePointer(pos, pressed: false)
+                              }
+                              tap(blue, .timers)
+                              guard coordinator.buffReadings.contains(where: { $0.pickup && $0.clock == "4:00" })
+                              else { fatalError("Click missed blue pickup") }
+                              print("Verified 4:00 pickup on the previously idle Tab card")
+                              coordinator.markBuff(.blue, .clear)
+                              tap(insight, .insights)
+                              tabHeld = false
+                              refreshActive()
+                              precondition(state.temporaryPin == .insights && state.visibleCards.contains(.insights))
+                              print("Verified a card remains pinned after Tab release")
+                              state.temporaryPin = nil
+                              refreshActive()
                               checkedShop = true
                           }
                           if time == 810, first, state.moment == .alive, !state.full { respawn = true }
