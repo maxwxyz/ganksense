@@ -179,7 +179,7 @@ private struct CompanionBoard: View {
                 Text("GANKSENSE").leagueLabel(color: LeagueTheme.gold, size: 15)
                 Text(caption).font(.headline)
                 Spacer()
-                if let time = c.snapshot?.gameData?.gameTime, (0...86400).contains(time) {
+                if c.liveStatus == .connected, let time = c.snapshot?.gameData?.gameTime, (0...86400).contains(time) {
                     Text(String(format: "%d:%02d", Int(time) / 60, Int(time) % 60))
                         .monospacedDigit().foregroundStyle(LeagueTheme.teal)
                 }

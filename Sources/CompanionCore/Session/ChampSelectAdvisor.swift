@@ -58,7 +58,7 @@ public final class ChampSelectAdvisor {
 
     /// one champ select poll. idempotent: nothing is fetched unless my champion/role or the lane pair changed.
     func champSelect(_ info: ChampSelectInfo, env: Env) {
-        guard !previewing else { return }
+        endPreview()
         guard env.enabled, let role = info.role, let source = env.source, let catalog = env.catalog else {
             reset()
             return
@@ -132,7 +132,7 @@ public final class ChampSelectAdvisor {
 
     /// Keep a tip only for a unique live opponent. A swap can briefly leave either position empty.
     func inGame(_ snapshot: LiveGameSnapshot, env: Env) {
-        guard !previewing else { return }
+        endPreview()
         guard env.enabled, snapshot.isSummonersRift, let source = env.source,
               let catalog = env.catalog, let me = snapshot.me,
               let role = me.position.flatMap({ Role(livePosition: $0) }),
@@ -181,6 +181,8 @@ public final class ChampSelectAdvisor {
 
     /// ends `showpreview`: back to live champ select data.
     public func endPreview() {
+        // The UI can close the demo after the first real snapshot has already arrived.
+        guard previewing else { return }
         previewing = false
         reset()
     }
@@ -188,6 +190,8 @@ public final class ChampSelectAdvisor {
     /// debug (--popover-preview champselect): shows fixed advice without any network.
     public func showPreview(advice: ChampionAdvice, champion: String, role: Role, matchup: MatchupTip?,
                             championID: String? = nil, warnings: [String] = []) {
+        clearAdvice()
+        clearMatchup()
         previewing = true
         myChampionID = championID
         enemyName = matchup?.opponent

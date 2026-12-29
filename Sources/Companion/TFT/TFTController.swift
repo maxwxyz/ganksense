@@ -130,8 +130,7 @@ final class TFTController {
     }
 
     private func showSample() {
-        let c = model.coordinator
-        guard active, !c.tft.active, c.phase != .inGame, c.phase != .client(.champSelect),
+        guard active, model.canPreviewOverlays,
               let area = NSScreen.main?.visibleFrame else { return }
         endSample()
         let example = TFTReference()
@@ -198,8 +197,7 @@ final class TFTController {
     private func refresh() {
         let reference = model.tftReference
         if previewPanel != nil {
-            let c = model.coordinator
-            if !c.tft.active && c.phase != .inGame && c.phase != .client(.champSelect) { return }
+            if model.canPreviewOverlays { return }
             endSample()
         }
         guard active, let app = NSWorkspace.shared.frontmostApplication, !app.isTerminated,
