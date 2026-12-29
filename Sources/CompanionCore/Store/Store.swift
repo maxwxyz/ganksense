@@ -21,6 +21,25 @@ public struct Settings: Codable, Sendable, Equatable {
     public var tilt: TiltSettings
     public var gameDisplay = ""
     public var showShopOverlay = true
+    public var laneShortcuts = false
+    public var clickToPin = true
+    public var wardAllRoles = false
+    private var pinnedCards = OverlayModule.recommended
+    package var persistentCards: Set<OverlayModule> {
+        get {
+            var cards = pinnedCards
+            if pinGoal { cards.insert(.goal) }
+            if pinPace { cards.insert(.pace) }
+            if pinTips { cards.insert(.coaching) }
+            return cards
+        }
+        set {
+            pinnedCards = newValue
+            pinGoal = pinnedCards.remove(.goal) != nil
+            pinPace = pinnedCards.remove(.pace) != nil
+            pinTips = pinnedCards.remove(.coaching) != nil
+        }
+    }
     public var overlayPreset: OverlayPreset = .standard
     public var pinGoal = false
     public var pinPace = false
@@ -43,7 +62,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var showGoldLead = true
     public var showObjectiveTimers = true
     public var buffShortcuts = false
-    public var pickupSeconds = 60
+    public var pickupSeconds = 240
     public var heldSeconds = 120
     public var campSeconds = 300
     public var setupComplete = true
@@ -114,6 +133,7 @@ public struct Settings: Codable, Sendable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
+        case pinnedCards, laneShortcuts, clickToPin, wardAllRoles
         case gameDisplay, showShopOverlay, overlayPreset, riftOrder, aramOrder, companionDisplay
         case highlightLaneEvents, showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
         case flashSlot
@@ -133,6 +153,10 @@ public struct Settings: Codable, Sendable, Equatable {
         goalMinutes = (try? c.decodeIfPresent([String: Int].self, forKey: .goalMinutes)) ?? d.goalMinutes
         tilt = (try? c.decodeIfPresent(TiltSettings.self, forKey: .tilt)) ?? d.tilt
         companionDisplay = (try? c.decode(String.self, forKey: .companionDisplay)) ?? ""
+        pinnedCards = (try? c.decode(Set<OverlayModule>.self, forKey: .pinnedCards)) ?? OverlayModule.recommended
+        laneShortcuts = (try? c.decode(Bool.self, forKey: .laneShortcuts)) ?? false
+        clickToPin = (try? c.decode(Bool.self, forKey: .clickToPin)) ?? true
+        wardAllRoles = (try? c.decode(Bool.self, forKey: .wardAllRoles)) ?? false
         showShopOverlay = (try? c.decode(Bool.self, forKey: .showShopOverlay)) ?? d.showShopOverlay
         gameDisplay = (try? c.decode(String.self, forKey: .gameDisplay)) ?? ""
         overlayPreset = (try? c.decode(OverlayPreset.self, forKey: .overlayPreset)) ?? .standard
@@ -157,7 +181,9 @@ public struct Settings: Codable, Sendable, Equatable {
         highlightLaneEvents = (try? c.decode(Bool.self, forKey: .highlightLaneEvents)) ?? true
         showObjectiveTimers = (try? c.decode(Bool.self, forKey: .showObjectiveTimers)) ?? true
         buffShortcuts = (try? c.decode(Bool.self, forKey: .buffShortcuts)) ?? false
-        pickupSeconds = min(180, max(5, (try? c.decode(Int.self, forKey: .pickupSeconds)) ?? d.pickupSeconds))
+        let pickup = (try? c.decode(Int.self, forKey: .pickupSeconds)) ?? d.pickupSeconds
+        // Previously 60s was the shipped default and the picker stopped at 180s.
+        pickupSeconds = !c.contains(.pinnedCards) && pickup == 60 ? 240 : min(300, max(5, pickup))
         heldSeconds = min(300, max(5, (try? c.decode(Int.self, forKey: .heldSeconds)) ?? d.heldSeconds))
         campSeconds = min(600, max(5, (try? c.decode(Int.self, forKey: .campSeconds)) ?? d.campSeconds))
         flashSlot = (try? c.decodeIfPresent(FlashSlot.self, forKey: .flashSlot)) ?? .keep

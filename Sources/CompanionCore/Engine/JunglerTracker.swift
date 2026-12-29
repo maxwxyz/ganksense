@@ -27,6 +27,8 @@ public struct JunglerStatus: Sendable, Hashable {
     public var state: State
     /// Time of a lane-related event, never an inferred location or predicted path.
     public var laneEvent: Double?
+    public var eventTime: Double?
+    public var ageSeconds: Int?
 
     public init(champion: String, state: State) {
         self.champion = champion; self.state = state
@@ -50,7 +52,11 @@ public struct JunglerStatus: Sendable, Hashable {
     }
 
     public var detail: String {
-        switch state {
+        if let ageSeconds, let eventTime, let time = Int(exactly: eventTime.rounded(.down)), (0...86400).contains(time) {
+            let seconds = time % 60
+            return "\(time / 60):" + (seconds < 10 ? "0" : "") + "\(seconds) · \(ageSeconds)s ago"
+        }
+        return switch state {
         case .dead(let s): "back in ~\(s) s"
         case .seen(_, let age): age.phrase
         }
@@ -83,7 +89,7 @@ public struct JunglerTracker: Sendable {
 
         var best: (time: Double, place: JunglerStatus.Place, event: GameEvent)?
         for e in snapshot.events {
-            guard e.time <= now + 1, now - e.time <= Self.maxAge else { continue }
+            guard e.time > 0, e.time <= now, now - e.time <= Self.maxAge else { continue }
             // only an event the jungler took part in: a teammate's dragon says nothing about them.
             guard roster.resolve(e.killer).player == jungler || e.assisters.contains(where: { roster.resolve($0).player == jungler }) else { continue }
             var place: JunglerStatus.Place?
@@ -99,9 +105,11 @@ public struct JunglerTracker: Sendable {
         let age = max(now - best.time, 0)
         let bucket: JunglerStatus.Age = age < 30 ? .justNow : age < 60 ? .underMinute : .aboutMinute
         var status = JunglerStatus(champion: name, state: .seen(best.place, bucket))
+        status.eventTime = best.time
+        status.ageSeconds = Int(age)
         guard highlight, snapshot.isSummonersRift || snapshot.isPracticeTool,
               best.time > 0, best.time <= now, age < 6, now < Self.laningEnd,
-              let me = snapshot.me, !me.isDead, let lane = Self.lane(of: me),
+              let me = snapshot.me, !snapshot.localPlayerDead, let lane = Self.lane(of: me),
               me.team != .unknown else { return status }
         let relevant: Bool
         switch best.place {

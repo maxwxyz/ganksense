@@ -360,16 +360,16 @@ struct JunglerRow: View {
 
     var body: some View {
         HStack(alignment: .capCenter, spacing: 6 * k) {
-            Image(systemName: highlighted ? "eye.circle.fill" : status.isDead ? "moon.zzz.fill" : "eye.fill")
+            Image(systemName: highlighted ? "exclamationmark.triangle.fill" : status.isDead ? "moon.zzz.fill" : "eye.fill")
                 .font(.system(size: 9 * k, weight: .semibold))
                 .foregroundStyle(tint)
                 .alignmentGuide(.capCenter) { $0[VerticalAlignment.center] }
-            Text(status.headline)
+            Text((highlighted ? "Caution · " : "") + status.headline)
                 .font(LeagueTheme.body(12 * k, .medium))
                 .foregroundStyle(tint)
-                .lineLimit(1).minimumScaleFactor(0.85)
+                .lineLimit(1).minimumScaleFactor(0.65)
                 .capCentered(size: 12 * k, weight: .medium)
-            Spacer(minLength: 10 * k)
+            Spacer(minLength: 4 * k)
             // same small tracked caps as "close" / "spike", so the stack reads as one system.
             Text(status.detail)
                 .hudLabel(scale: k, color: tint)
@@ -536,6 +536,36 @@ struct BuffTimerCard: View {
                 .font(LeagueTheme.body(13 * k, .semibold))
             }
         }
+        .padding(8 * k)
+        .leaguePanel(scale: k)
+    }
+}
+
+struct LaneGuideCard: View {
+    let guide: LaneGuide
+    @Environment(\.hudScale) private var k
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4 * k) {
+            Text(guide.stance).font(LeagueTheme.title(14 * k, .bold))
+                .foregroundStyle(guide.caution ? LeagueTheme.gold : LeagueTheme.teal)
+            Text(guide.reason).lineLimit(2)
+            if let focus = guide.focus {
+                Text(focus).foregroundStyle(LeagueTheme.teal).lineLimit(2)
+            }
+            ForEach(guide.notes, id: \.self) { note in
+                Text(note).foregroundStyle(LeagueTheme.gold).lineLimit(1)
+            }
+            if !guide.wards.isEmpty {
+                Divider()
+                Text("Ward priorities").leagueLabel(scale: k, color: LeagueTheme.teal)
+                ForEach(guide.wards, id: \.self) { Text($0).lineLimit(1) }
+            }
+        }
+        .font(LeagueTheme.body(12 * k, .medium))
+        .foregroundStyle(LeagueTheme.text)
+        .minimumScaleFactor(0.78)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8 * k)
         .leaguePanel(scale: k)
     }

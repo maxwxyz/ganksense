@@ -143,7 +143,11 @@ struct MatchDashboard: View {
                 .fixedSize()
                 .disabled(c.itemQueue.count >= 6 || c.itemOptions.isEmpty)
             }
-            Text("Local to this match. The first available item leads the overlay. Completed purchases leave the list.")
+            if c.itemQueue.isEmpty, let suggestion = c.suggestion {
+                Text("Automatic plan · " + ([suggestion.next.name] + [suggestion.then?.name].compactMap { $0 }).joined(separator: " → "))
+                    .foregroundStyle(LeagueTheme.teal).lineLimit(2)
+            }
+            Text("GankSense only. Manual choices lead the overlay. Purchases leave the list. Select and queue items in League yourself.")
                 .font(.caption).foregroundStyle(LeagueTheme.muted)
             ForEach(c.itemQueue, id: \.id) { item in
                 HStack {

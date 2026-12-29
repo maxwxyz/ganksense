@@ -22,6 +22,7 @@ final class GameSession {
     /// enemy power spikes seen live, for the death-cause estimate.
     var spikeLog: [GameContext.Spike] = []
     var jungler = JunglerTracker()
+    var laneNotebook = LaneNotebook()
     var timers = BuffTimers()
     private(set) var paceMinutes = [Int: PaceSample]()
     var paceTimelineDirty = true
