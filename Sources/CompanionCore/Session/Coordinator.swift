@@ -1025,12 +1025,16 @@ private extension Coordinator {
 
     func handleSnapshot(_ s: LiveGameSnapshot) {
         notRunningStreak = 0
-        let clock = (s.gameData?.gameTime ?? 0) > 0
-        if clock != gameClockRunning { gameClockRunning = clock }
-        guard s.isReady, let me = s.me else {
+        guard s.isReady, let gameTime = s.gameData?.gameTime, let me = s.me else {
             handleNotReady(missingPlayer: s.isReady && s.hasLiveFeatures)
             return
         }
+        if session?.isTruncatedRoster(s, gameTime: gameTime) == true {
+            handleNotReady()
+            return
+        }
+        let clock = gameTime > 0
+        if clock != gameClockRunning { gameClockRunning = clock }
         if waitingForPlayer { waitingForPlayer = false }
         // summoner's rift, the practice tool and howling abyss only: other modes (arena, custom maps) get no session.
         // only summoner's rift is recorded (goal result, death review, history entry).
@@ -1040,7 +1044,6 @@ private extension Coordinator {
             reconcile()
             return
         }
-        let gameTime = s.gameData?.gameTime ?? 0
         guard let game = trackedSession(for: s, me: me, gameTime: gameTime) else { return }
         game.ingest(s, gameTime: gameTime, catalog: itemCatalog)
         liveResponding = true
