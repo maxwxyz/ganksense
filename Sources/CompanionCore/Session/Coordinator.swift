@@ -742,6 +742,7 @@ private extension Coordinator {
                 if source is TFTSource {
                     if self.tft.active { self.lastEvent = nil; continue }
                     if case .phase(let next) = event, self.lcuPhase != next {
+                        self.eventRevision &+= 1
                         self.lastEvent = nil
                         continue
                     }
@@ -754,10 +755,12 @@ private extension Coordinator {
                     guard !info.isBlind else { self.lastEvent = nil; continue }
                     self.handleChampSelect(info)
                 case .readyCheck:
+                    self.eventRevision &+= 1
                     // Keep accepts serialized in the existing polling loop. Always re-read the response there.
                     self.lastEvent = nil
                     continue
                 case .endOfGame:
+                    self.eventRevision &+= 1
                     self.awaitingPostGameRefresh = true
                     self.lastEvent = nil
                     continue
@@ -1281,9 +1284,10 @@ extension Coordinator {
             acceptAttempts = 0
             return
         }
+        let revision = eventRevision
         let source = client as? MatchmakingSource
         let search = await source?.queueSearch()
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, eventRevision == revision else { return }
         let start = search.map { now().addingTimeInterval(-$0.timeInQueue) } ?? queueStartedAt ?? now()
         // the poll runs every 2 s: only a real jump moves the clock, so it doesn't stutter.
         if queueStartedAt.map({ abs($0.timeIntervalSince(start)) > 2 }) ?? true { queueStartedAt = start }
@@ -1298,6 +1302,10 @@ extension Coordinator {
             // our request can get through although its answer was lost; otherwise the player was faster.
             if response == "Accepted", acceptAttempts > 0 { onMatchFound?(true) }
             return
+        }
+        if settings.autoAccept, let modes = client as? TFTSource {
+            guard await modes.gameSession()?.canAcceptLeagueMatch == true, !Task.isCancelled,
+                  eventRevision == revision else { return }
         }
         var accepted = false
         if settings.autoAccept, let source {
