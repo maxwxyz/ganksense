@@ -324,7 +324,7 @@ private struct GeneralSettings: View {
 
     private var privacy: some View {
         SettingsSection(header: "Privacy") {
-            Text("Your Mac stores settings, notes and game history, including goals, scores, rank, minute-by-minute CS, estimated gold and vision, lane differences, deaths and locations, teams, spells and game events. These stay on this Mac. Downloads include Riot data, optional OP.GG builds, optional public TFT set data from CommunityDragon and the optional GitHub release check.")
+            Text("Your Mac stores settings, notes and game history, including goals, scores, rank, minute-by-minute CS, estimated gold and vision, lane differences, deaths and locations, teams, spells and game events. TFT finishes include your placement, board, items and selected comp. These stay on this Mac. Downloads include Riot data, optional OP.GG builds and TFT comps, optional public TFT set data from CommunityDragon and the optional GitHub release check.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -366,7 +366,7 @@ private struct GeneralSettings: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This deletes your game history (every recorded game, including notes, scores, deaths, goals, teams and events) and downloaded caches (item and champion data, build suggestions and public TFT set data). Your settings are kept. This cannot be undone.")
+            Text("This deletes your game history (every recorded game, including notes, scores, deaths, goals, teams, events and TFT results) and downloaded caches (item and champion data, build suggestions and public TFT set data). Your settings are kept. This cannot be undone.")
         }
     }
 
