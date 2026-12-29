@@ -131,7 +131,8 @@ jobs:
               do {
                   let catalog = try await TFTCatalog.fetch()
                   var cache = TFTCatalogCache(directory: folder)
-                  #expect(cache.update(catalog))
+                  let accepted = cache.update(catalog)
+                  #expect(accepted)
                   #expect(TFTCatalogCache(directory: folder).restored)
                   print("Probe TFT", catalog.units.count, "units", catalog.items.count, "items", catalog.augments.count, "augments")
               } catch {
