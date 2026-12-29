@@ -1,4 +1,4 @@
-name: Verify macOS death panels
+name: Verify macOS panels and companion windows
 on:
   push:
     branches: [ci/verify-live-hud]
@@ -36,10 +36,35 @@ jobs:
               func verifyDemo() {
                   precondition(model.isDemo)
                   Task { @MainActor in
+                      var opened = false, checkedWindows = false
                       var first = false, respawn = false
                       for _ in 0..<600 {
                           try? await Task.sleep(for: .milliseconds(150))
                           guard let time = coordinator.snapshot?.gameData?.gameTime else { continue }
+                          if !opened, time >= 420 {
+                              precondition(model.tftReference.catalog?.units.count == 94)
+                              model.openCompanion?()
+                              model.openTFT?()
+                              opened = true
+                              continue
+                          }
+                          if opened, !checkedWindows, state.content.pace != nil {
+                              for title in ["Teamfight Tactics", "GankSense"] {
+                                  guard let window = NSApp.windows.first(where: { $0.title == title && $0.isVisible }),
+                                        let view = window.contentView, view.bounds.width >= 600,
+                                        view.bounds.height >= 340 else { fatalError("Missing or undersized companion window") }
+                                  view.layoutSubtreeIfNeeded()
+                                  if let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                                      view.cacheDisplay(in: view.bounds, to: image)
+                                      if let bytes = image.representation(using: .png, properties: [:]) {
+                                          try? bytes.write(to: URL(fileURLWithPath: title + ".png"))
+                                      }
+                                  }
+                                  print("Verified \(title) frame \(view.bounds)")
+                              }
+                              print("Verified pace data, both companion windows and the offline TFT roster")
+                              checkedWindows = true
+                          }
                           if time == 810, first, state.moment == .alive, !state.full { respawn = true }
                           guard time == 780 || time == 830, shown, state.active, state.full,
                                 state.moment == .dead, !tabHeld, let card = state.content.insights, card.dead,
@@ -54,7 +79,7 @@ jobs:
                               first = true
                               print("Verified death with 22s, 2050 gold, a next purchase and a visible click-through panel")
                           }
-                          if time == 830, first, respawn, card.respawnSeconds == 24, state.content.suggestion == nil {
+                          if time == 830, checkedWindows, first, respawn, card.respawnSeconds == 24, state.content.suggestion == nil {
                               print("Verified respawn and a second visible death panel with a full build and no purchase")
                               exit(0)
                           }
@@ -67,3 +92,12 @@ jobs:
           SWIFT
           ./scripts/bundle.sh debug
           dist/ganksense.app/Contents/MacOS/ganksense --demo
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: demo-windows
+          retention-days: 2
+          if-no-files-found: warn
+          path: |
+            GankSense.png
+            Teamfight Tactics.png
