@@ -358,6 +358,29 @@ private struct GeneralSettings: View {
     }
 }
 
+private struct DisplayPicker: View {
+    let model: AppModel
+    @State private var screens = NSScreen.screens
+
+    var body: some View {
+        let selection = model.coordinator.settings.companionDisplay
+        Picker("Companion window", selection: model.setting(\.companionDisplay)) {
+            Text("Off").tag("")
+            Text("Automatic").tag("auto")
+            ForEach(screens, id: \.companionID) { screen in
+                if let id = screen.companionID { Text(screen.localizedName).tag(id) }
+            }
+            if !selection.isEmpty, selection != "auto", !screens.contains(where: { $0.companionID == selection }) {
+                Text("Disconnected").tag(selection)
+            }
+        }
+        .labelsHidden()
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
+            screens = NSScreen.screens
+        }
+    }
+}
+
 private struct OverlaySettings: View {
     private func duration(_ title: String, _ path: WritableKeyPath<AppSettings, Int>, maximum: Int) -> some View {
         SettingRow(title: title) {
@@ -392,6 +415,11 @@ private struct OverlaySettings: View {
             SettingRow(title: "Show item value",
                        hint: "Compare equipped item values on Tab and while dead.") {
                 SettingSwitch(isOn: model.setting(\.showGoldLead))
+            }
+        }
+        SettingsSection(header: "Second display") {
+            SettingRow(title: "Companion window", hint: "Show champion select and live stats on another screen. Automatic follows League when you move it. Independent of the in-game overlay.") {
+                DisplayPicker(model: model)
             }
         }
         SettingsSection(header: "Buffs and objectives") {

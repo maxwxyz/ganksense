@@ -18,6 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     private var tft: TFTController?
     private var overlay: OverlayController?
+    private var companionDisplay: CompanionDisplayController?
     private var banner: ChampSelectBannerController?
     private var scoutCard: ScoutCardController?
     private var deathReview: DeathReviewWindow?
@@ -59,6 +60,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let overlay = OverlayController(model: model)
         overlay.start()
         self.overlay = overlay
+        let companionDisplay = CompanionDisplayController(model: model)
+        companionDisplay.start()
+        self.companionDisplay = companionDisplay
         let scoutCard = ScoutCardController(model: model)
         scoutCard.start()
         self.scoutCard = scoutCard
@@ -141,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         tft?.stop()
+        companionDisplay?.stop()
         model.stop()
         popoverPreview?.stop()
     }

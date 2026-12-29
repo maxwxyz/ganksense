@@ -25,6 +25,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var aramOrder: [OverlayModule] = []
     public var riftRails: [String: OverlayRail] = [:]
     public var aramRails: [String: OverlayRail] = [:]
+    public var companionDisplay = ""
     public var overlayEnabled: Bool
     public var overlayCorner: OverlayAnchor
     public var overlayScale: Double
@@ -107,7 +108,7 @@ public struct Settings: Codable, Sendable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case overlayPreset, riftOrder, aramOrder
+        case overlayPreset, riftOrder, aramOrder, companionDisplay
         case showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
         case flashSlot
         case pinGoal, riftRails, aramRails
@@ -125,6 +126,7 @@ public struct Settings: Codable, Sendable, Equatable {
         goalTargets = (try? c.decodeIfPresent([String: Double].self, forKey: .goalTargets)) ?? d.goalTargets
         goalMinutes = (try? c.decodeIfPresent([String: Int].self, forKey: .goalMinutes)) ?? d.goalMinutes
         tilt = (try? c.decodeIfPresent(TiltSettings.self, forKey: .tilt)) ?? d.tilt
+        companionDisplay = (try? c.decode(String.self, forKey: .companionDisplay)) ?? ""
         overlayPreset = (try? c.decode(OverlayPreset.self, forKey: .overlayPreset)) ?? .standard
         riftOrder = (try? c.decode([OverlayModule].self, forKey: .riftOrder)) ?? []
         aramOrder = (try? c.decode([OverlayModule].self, forKey: .aramOrder)) ?? []

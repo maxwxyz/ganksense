@@ -65,3 +65,21 @@ import Testing
         #expect(live.opposite.cards == preview.opposite.cards)
     }
 }
+
+@Test func companionDisplayNeverFallsBackOntoLeague() throws {
+    let screens = ["laptop", "desktop", "other"]
+    #expect(CompanionDisplay.target("", screens: screens, league: "desktop") == nil)
+    #expect(CompanionDisplay.target("auto", screens: screens, league: "desktop") == "laptop")
+    #expect(CompanionDisplay.target("other", screens: screens, league: "desktop") == "other")
+    #expect(CompanionDisplay.target("desktop", screens: screens, league: "desktop") == nil)
+    #expect(CompanionDisplay.target("auto", screens: ["laptop"], league: "laptop") == nil)
+    #expect(CompanionDisplay.target("auto", screens: screens, league: nil) == nil)
+    #expect(CompanionDisplay.target("disconnected", screens: screens, league: "laptop") == nil)
+    let legacy = try #require(decodeSettings("{}"))
+    #expect(legacy.companionDisplay.isEmpty && !legacy.buffShortcuts)
+    var enabled = legacy
+    enabled.companionDisplay = "auto"
+    enabled.buffShortcuts = true
+    enabled.heldSeconds = 135
+    #expect(decodeSettings(jsonString(enabled)) == enabled)
+}
