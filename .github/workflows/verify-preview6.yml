@@ -106,3 +106,37 @@ jobs:
             Settings.png
             GankSense.png
             Teamfight Tactics.png
+  feeds:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check the fixed public queries without client data
+        run: |
+          cat > Tests/CompanionCoreTests/PublicFeeds.swift <<'SWIFT'
+          import Foundation
+          import Testing
+          @testable import CompanionCore
+          @MainActor @Test func publicFeedCheck() async {
+              let activity = ProviderActivity()
+              let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+              let client = OPGGClient(cacheDir: folder, patch: "", activity: activity)
+              print("Probe OP.GG", await client.testRecommendations())
+              await withCheckedContinuation { c in DispatchQueue.main.async { c.resume() } }
+              for row in activity.entries { print("Probe OP.GG", row.message) }
+              #expect(activity.entries.count == 3)
+              do {
+                  let catalog = try await TFTCatalog.fetch()
+                  var cache = TFTCatalogCache(directory: folder)
+                  #expect(cache.update(catalog))
+                  #expect(TFTCatalogCache(directory: folder).restored)
+                  print("Probe TFT", catalog.units.count, "units", catalog.items.count, "items", catalog.augments.count, "augments")
+              } catch {
+                  print("Probe TFT unavailable", String(describing: type(of: error)), (error as NSError).code)
+              }
+          }
+          SWIFT
+          swift test --filter publicFeedCheck
