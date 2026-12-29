@@ -24,6 +24,7 @@ final class AppModel {
     /// scene, so the open settings environment action is only the fallback (the popover preview).
     @ObservationIgnored var openSettings: (() -> Void)?
 
+    @ObservationIgnored var openCompanion: (() -> Void)?
     @ObservationIgnored var openHistory: (() -> Void)?
     @ObservationIgnored var openGameReview: ((GameRecord) -> Void)?
     @ObservationIgnored var reopenReview: (() -> Void)?
@@ -158,6 +159,21 @@ final class AppModel {
     }
 
     var draftPatch: String? { shownBuild?.patch ?? coordinator.itemCatalog?.version }
+
+    var draftSource: String {
+        guard let info = coordinator.champSelectInfo else { return "Waiting for draft" }
+        guard let key = info.championKey else { return "Select a champion to preview" }
+        let name = coordinator.championCatalog?.champion(key: key)?.name ?? "Champion \(key)"
+        let advisor = coordinator.advisor
+        guard coordinator.settings.useOPGG else { return "\(name) · Built-in · OP.GG off" }
+        guard advisor.advice != nil || advisor.matchup?.runes != nil else {
+            if advisor.adviceChampion != nil { return "\(name) · OP.GG advice unavailable" }
+            return "\(name) · Waiting for OP.GG"
+        }
+        let enemy = advisor.enemyName ?? "opponent"
+        if advisor.matchup?.runes != nil, preferMatchupRunes { return "\(name) · OP.GG runes vs \(enemy)" }
+        return "\(name) · OP.GG " + (shownRunes == nil ? "advice" : "standard runes")
+    }
 
     var draftBans: [CounterPick] {
         guard let info = coordinator.champSelectInfo else { return [] }

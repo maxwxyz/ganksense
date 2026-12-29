@@ -5,10 +5,13 @@ public enum OverlayPreset: String, CaseIterable, Codable, Sendable {
 }
 
 public enum OverlayModule: String, CaseIterable, Codable, Sendable {
-    case insights, timers, goal, nextBuy, shopping, augments, damage, spike, jungler, gold
+    case insights, timers, goal, nextBuy, shopping, pace, augments, damage, spike, jungler, gold, spells, coaching
 
     public var title: String {
         switch self {
+        case .coaching: "Coaching tip"
+        case .pace: "Live pace"
+        case .spells: "Enemy spell loadouts"
         case .insights: "Match and respawn"
         case .timers: "Buffs and objectives"
         case .goal: "Goal"
@@ -43,8 +46,8 @@ public enum OverlayMoment: Sendable, Equatable {
         case .alive: []
         case .start: [.nextBuy]
         case .dead where preset == .minimal: [.insights, .timers, .nextBuy, .shopping]
-        case .dead where preset == .standard: [.insights, .timers, .nextBuy, .shopping, .augments, .spike, .damage, .gold]
-        case .tab where preset == .minimal: [.insights, .timers, .goal, .nextBuy, .gold]
+        case .dead where preset == .standard: [.insights, .timers, .nextBuy, .shopping, .augments, .spike, .damage, .gold, .pace, .coaching]
+        case .tab where preset == .minimal: [.insights, .timers, .goal, .nextBuy, .gold, .pace]
         default: Set(OverlayModule.allCases)
         }
     }

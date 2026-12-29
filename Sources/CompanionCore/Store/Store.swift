@@ -21,6 +21,8 @@ public struct Settings: Codable, Sendable, Equatable {
     public var tilt: TiltSettings
     public var overlayPreset: OverlayPreset = .standard
     public var pinGoal = false
+    public var pinPace = false
+    public var practiceRates = [String: PracticeRates]()
     public var riftOrder: [OverlayModule] = []
     public var aramOrder: [OverlayModule] = []
     public var riftRails: [String: OverlayRail] = [:]
@@ -112,7 +114,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case overlayPreset, riftOrder, aramOrder, companionDisplay
         case highlightLaneEvents, showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
         case flashSlot
-        case pinGoal, riftRails, aramRails
+        case pinGoal, pinPace, practiceRates, riftRails, aramRails
         case goal, goalTargets, goalMinutes, tilt, overlayEnabled, overlayCorner, overlayScale, useOPGG
         case launchAtLogin, fullscreenTipShown, showJunglerLine, showWhileHoldingTab, showGoldLead, bannerStyle
         case setupComplete
@@ -131,6 +133,8 @@ public struct Settings: Codable, Sendable, Equatable {
         overlayPreset = (try? c.decode(OverlayPreset.self, forKey: .overlayPreset)) ?? .standard
         riftOrder = (try? c.decode([OverlayModule].self, forKey: .riftOrder)) ?? []
         aramOrder = (try? c.decode([OverlayModule].self, forKey: .aramOrder)) ?? []
+        pinPace = (try? c.decode(Bool.self, forKey: .pinPace)) ?? false
+        practiceRates = (try? c.decode([String: PracticeRates].self, forKey: .practiceRates)) ?? [:]
         pinGoal = (try? c.decode(Bool.self, forKey: .pinGoal)) ?? false
         riftRails = (try? c.decode([String: OverlayRail].self, forKey: .riftRails)) ?? [:]
         aramRails = (try? c.decode([String: OverlayRail].self, forKey: .aramRails)) ?? [:]

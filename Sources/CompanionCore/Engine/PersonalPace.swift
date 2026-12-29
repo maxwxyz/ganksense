@@ -51,7 +51,7 @@ public enum PersonalPace {
         return Baseline(average: readings.reduce(0, +) / Double(readings.count), scope: scope, count: readings.count)
     }
 
-    private static func reading(_ record: GameRecord, time: Double, gold: Bool) -> Double? {
+    static func reading(_ record: GameRecord, time: Double, gold: Bool) -> Double? {
         guard let checkpoints = record.checkpoints, time >= 300, time <= 1200 else { return nil }
         func value(_ minute: Int) -> Double? {
             guard let sample = checkpoints[minute] else { return nil }

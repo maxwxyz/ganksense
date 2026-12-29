@@ -251,7 +251,13 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
               let me = s.myTeam?.first(where: { $0.cellId == cell }) else { return nil }
         let picked = me.championId ?? 0
         let intent = me.championPickIntent ?? 0
-        let key = picked != 0 ? picked : (intent != 0 ? intent : nil)
+        // Some client versions put an in-progress hover only on the local pick action.
+        // Never treat a ban, someone else's hover, or a negative sentinel as a pick.
+        let action = s.actions?.joined().first {
+            $0.actorCellId == cell && $0.type?.lowercased() == "pick" &&
+                $0.isInProgress == true && $0.completed != true
+        }?.championId
+        let key = [picked, action ?? 0, intent].first { $0 > 0 }
         let role = me.assignedPosition.flatMap { Role(lcuPosition: $0) }
         // A temporary duplicate assignment during a swap does not confirm an opponent.
         let laner = role.flatMap { role -> Int? in
@@ -277,6 +283,7 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
         var info = ChampSelectInfo(championKey: key, role: role, enemyLaner: laner,
                                enemyPicks: hasEnemyPositions ? [] : enemyLocked, unavailable: gone, allies: allies,
                                isDraft: role != nil && s.benchEnabled != true)
+        info.revealedEnemies = enemyLocked
         info.bench = (s.benchChampionIds ?? []).filter { $0 > 0 }
         if info.isDraft {
             info.step = .resolve(phase: s.timer?.phase, actions: s.actions ?? [], cell: cell, picked: picked > 0)

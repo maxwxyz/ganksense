@@ -23,6 +23,9 @@ struct OverlayContent: Equatable {
     var comparison: String?
     var insights: MatchInsights?
     var liveComparison: String?
+    var pace: LivePace?
+    var spells = [MatchRow]()
+    var tip: CoachingTip?
     var timers = [BuffReading]()
 
     var isEmpty: Bool {
@@ -54,6 +57,7 @@ final class OverlayState {
     /// the whole hud (tab held, dead, preview); otherwise only the running alerts are drawn.
     var full = false
     var pinGoal = false
+    var pinPace = false
     var alerts: [OverlayAlert: AlertTimer] = [:]
     /// The current moment allows the item value card.
     var showGold = false
@@ -73,6 +77,9 @@ final class OverlayState {
                 if module == .jungler, alerts[.jungler] != nil { return c.jungler != nil }
                 guard allowed.contains(module) else { return false }
                 switch module {
+                case .coaching: return c.tip != nil
+                case .pace: return c.pace != nil
+                case .spells: return !c.spells.isEmpty
                 case .insights: return c.insights != nil
                 case .timers: return !c.timers.isEmpty
                 case .goal: return c.goal != nil
@@ -94,6 +101,7 @@ final class OverlayState {
             case .jungler: c.jungler == nil ? nil : .jungler
             }
         }
+        if pinPace, c.pace != nil { rows.insert(.pace, at: 0) }
         if pinGoal, c.goal != nil, !rows.contains(.goal) { rows.insert(.goal, at: 0) }
         if c.timers.contains(where: \.pickup) { rows.insert(.timers, at: 0) }
         return rows
@@ -161,6 +169,12 @@ struct OverlayView: View {
     @ViewBuilder
     private func row(_ module: Module, _ c: OverlayContent) -> some View {
         switch module {
+        case .coaching:
+            if let tip = c.tip { CoachingCard(tip: tip) }
+        case .pace:
+            if let pace = c.pace { PaceCard(pace: pace) }
+        case .spells:
+            SpellLoadouts(players: c.spells)
         case .timers:
             BuffTimerCard(readings: state.full ? c.timers : c.timers.filter(\.pickup))
         case .insights:

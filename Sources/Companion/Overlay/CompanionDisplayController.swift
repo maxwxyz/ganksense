@@ -9,11 +9,38 @@ extension NSScreen {
     }
 }
 
+private final class CompanionPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
 /// A normal-level, nonactivating auxiliary window. Its lifecycle is independent of the Tab overlay.
 @MainActor
 final class CompanionDisplayController {
     private let model: AppModel
     private var window: NSPanel?
+    private var manualWindow: NSWindow?
+
+    func showWindow() {
+        let board = manualWindow ?? {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: CompanionBoard(model: model, close: nil)))
+            w.title = "GankSense"
+            w.styleMask = [.titled, .closable, .resizable, .miniaturizable]
+            w.contentMinSize = NSSize(width: 640, height: 420)
+            w.setContentSize(NSSize(width: 920, height: 770))
+            w.isReleasedWhenClosed = false
+            w.center()
+            manualWindow = w
+            return w
+        }()
+        NSApp.activate()
+        board.makeKeyAndOrderFront(nil)
+    }
+
+    private func eligible(_ c: Coordinator) -> Bool {
+        guard !c.settings.companionDisplay.isEmpty else { return false }
+        if c.tft.active { return c.tft.phase == .inProgress || c.tft.phase == .lobby }
+        return c.phase == .client(.champSelect) || c.phase == .inGame
+    }
     private var observer: NSObjectProtocol?
     private var tracking: Task<Void, Never>?
     private var running = false
@@ -45,8 +72,7 @@ final class CompanionDisplayController {
         guard running else { return }
         let c = model.coordinator
         let enabled = withObservationTracking {
-            !c.settings.companionDisplay.isEmpty && !c.tft.active &&
-                (c.phase == .client(.champSelect) || c.phase == .inGame)
+            eligible(c)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
@@ -70,9 +96,11 @@ final class CompanionDisplayController {
     private func place() {
         let c = model.coordinator
         let screens = NSScreen.screens
-        guard running, !dismissed, screens.count > 1, !c.tft.active, !c.settings.companionDisplay.isEmpty,
-              c.phase == .client(.champSelect) || c.phase == .inGame else { window?.orderOut(nil); return }
-        let play = c.phase == .inGame ? GameScreen.gameArea(processID: nil)?.frame : ClientWindow.frame()
+        guard running, !dismissed, screens.count > 1, eligible(c) else { window?.orderOut(nil); return }
+        let inGame = c.tft.active ? c.tft.phase == .inProgress : c.phase == .inGame
+        let tftPID = c.tft.active ? NSRunningApplication.runningApplications(
+            withBundleIdentifier: "com.riotgames.league.teamfighttactics").first?.processIdentifier : nil
+        let play = inGame ? GameScreen.gameArea(processID: tftPID)?.frame : ClientWindow.frame()
         let league = play.flatMap { frame in
             screens.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.companionID
         }
@@ -91,7 +119,7 @@ final class CompanionDisplayController {
     }
 
     private func makePanel() -> NSPanel {
-        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+        let panel = CompanionPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: true)
         panel.level = .normal
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
@@ -113,37 +141,42 @@ final class CompanionDisplayController {
 
 private struct CompanionBoard: View {
     let model: AppModel
-    let close: () -> Void
+    let close: (() -> Void)?
     private var c: Coordinator { model.coordinator }
+
+    private var caption: String {
+        if c.tft.active { return "Teamfight Tactics" }
+        switch c.phase {
+        case .client(.champSelect): return "Champion select"
+        case .inGame: return "Live game"
+        case .postGame: return "Game review"
+        case .client(.matchmaking): return "In queue"
+        case .client(.readyCheck): return "Match found"
+        default: return "Preparation"
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 Text("GANKSENSE").leagueLabel(color: LeagueTheme.gold, size: 15)
-                Text(c.phase == .inGame ? "Live game" : "Champion select").font(.headline)
+                Text(caption).font(.headline)
                 Spacer()
                 if let time = c.snapshot?.gameData?.gameTime, (0...86400).contains(time) {
                     Text(String(format: "%d:%02d", Int(time) / 60, Int(time) % 60))
                         .monospacedDigit().foregroundStyle(LeagueTheme.teal)
                 }
-                Button(action: close) { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.plain).help("Hide for this match")
+                if let close {
+                    Button(action: close) { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain).help("Hide for this match")
+                }
             }
             .padding(18)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    if c.phase == .client(.champSelect) {
-                        draft
-                    } else if let snapshot = c.snapshot, c.liveStatus == .connected {
-                        live(snapshot)
-                    } else {
-                        Text(c.waitingForPlayer ? "Waiting for your champion" : "Waiting for live game data")
-                        if let plan = c.loadingPlan { Text(plan) }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
+            if c.tft.active {
+                TFTWorkspace(model: model)
+            } else {
+                league
             }
         }
         .background(LeagueTheme.navyDeep)
@@ -151,10 +184,40 @@ private struct CompanionBoard: View {
         .environment(\.colorScheme, .dark)
     }
 
+    private var league: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                    if c.phase == .client(.champSelect) {
+                        draft
+                    } else if c.phase != .inGame {
+                        HStack {
+                            Button("History") { model.openHistory?() }
+                            if let record = c.latestReviewableRecord {
+                                Button("Review last game") { model.openGameReview?(record) }
+                            }
+                            Button("Teamfight Tactics") { model.openTFT?() }
+                            Button("Settings") { model.openSettings?() }
+                        }
+                        PracticeEditor(model: model)
+                        ClientSection(model: model)
+                    } else if let snapshot = c.snapshot, c.liveStatus == .connected {
+                        live(snapshot)
+                        MatchDashboard(model: model, snapshot: snapshot)
+                    } else {
+                        Text(c.waitingForPlayer ? "Waiting for your champion" : "Waiting for live game data")
+                        if let plan = c.loadingPlan { Text(plan) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(18)
+        }
+    }
+
     @ViewBuilder private var draft: some View {
         if model.draftStep != .finish {
             DraftBanner(model: model, width: 550, slim: false)
         }
+        DraftControls(model: model)
         if let build = model.shownBuild {
             Text(build.champion).font(.largeTitle.bold())
             Text(build.source == .template ? "Built-in build" : "OP.GG build").leagueLabel(color: LeagueTheme.gold)
@@ -191,6 +254,7 @@ private struct CompanionBoard: View {
                 if let info = MatchInsights(snapshot) {
                     MatchInsightsCard(insights: info, comparison: c.liveComparison)
                 }
+                if let pace = c.livePace { PaceCard(pace: pace, expanded: true) }
                 if let buy = c.suggestion {
                     NextBuyCard(suggestion: buy, iconURL: model.itemIconURL(buy.next.id),
                                 thenIconURL: buy.then.flatMap { model.itemIconURL($0.id) })
@@ -210,6 +274,7 @@ private struct CompanionBoard: View {
                 if let goal = c.goalProgress { GoalBadge(progress: goal) }
             }.frame(maxWidth: .infinity)
             VStack(alignment: .leading, spacing: 12) {
+                if let tip = c.liveTip { CoachingCard(tip: tip) }
                 if !c.buffReadings.isEmpty { BuffTimerCard(readings: c.buffReadings) }
                 if let lead = c.goldLead { GoldLeadCard(lead: lead) }
                 if let threat = c.threat, !snapshot.enemies.isEmpty {

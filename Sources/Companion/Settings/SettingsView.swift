@@ -87,6 +87,15 @@ struct SettingsView: View {
 }
 
 extension AppModel {
+    var onlineBuilds: Binding<Bool> {
+        Binding(get: { self.coordinator.settings.useOPGG }, set: { enabled in
+            var settings = self.coordinator.settings
+            settings.useOPGG = enabled
+            settings.setupComplete = true
+            self.coordinator.updateSettings(settings)
+        })
+    }
+
     func setting<T>(_ keyPath: WritableKeyPath<AppSettings, T>) -> Binding<T> {
         Binding(
             get: { self.coordinator.settings[keyPath: keyPath] },
@@ -244,6 +253,20 @@ private struct GeneralSettings: View {
     @State private var copiedUpdate = false
 
     var body: some View {
+        SettingsSection(header: "Builds",
+                        footer: "OP.GG receives champion, role, mode and matchup queries. See Privacy for details. Built-in builds work offline.") {
+            SettingRow(title: "Use OP.GG builds", hint: "Matchup runes, items, spells, counters and tips") {
+                SettingSwitch(isOn: model.onlineBuilds)
+            }
+            RowDivider()
+            SettingRow(title: "Flash key", hint: "Apply keeps spells you changed in champ select.") {
+                Picker("Flash key", selection: model.setting(\.flashSlot)) {
+                    Text("Keep").tag(FlashSlot.keep)
+                    Text("D").tag(FlashSlot.d)
+                    Text("F").tag(FlashSlot.f)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 150)
+            }
+        }
         SettingsSection(header: "Startup") {
             SettingRow(title: "Open at login",
                        hint: loginFailed ? "macOS didn't allow this. Check System Settings › General › Login Items." : nil) {
@@ -267,21 +290,6 @@ private struct GeneralSettings: View {
             SettingRow(title: "Notify when a match is found",
                        hint: "Only when the League client isn't in front.") {
                 SettingSwitch(isOn: model.setting(\.notifyMatchFound))
-            }
-        }
-        SettingsSection(header: "Builds",
-                        footer: "Base builds come from OP.GG when available, otherwise from built-in templates.") {
-            SettingRow(title: "Use OP.GG builds") {
-                SettingSwitch(isOn: model.setting(\.useOPGG))
-                    .disabled(!model.coordinator.settings.setupComplete)
-            }
-            RowDivider()
-            SettingRow(title: "Flash key", hint: "Apply keeps spells you changed in champ select.") {
-                Picker("Flash key", selection: model.setting(\.flashSlot)) {
-                    Text("Keep").tag(FlashSlot.keep)
-                    Text("D").tag(FlashSlot.d)
-                    Text("F").tag(FlashSlot.f)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 150)
             }
         }
         privacy
@@ -402,6 +410,11 @@ private struct OverlaySettings: View {
                 SettingSwitch(isOn: model.setting(\.pinGoal))
             }
             RowDivider()
+            SettingRow(title: "Keep pace visible in lane",
+                       hint: "CS, estimated gold and vision. Set fallback targets in the companion window.") {
+                SettingSwitch(isOn: model.setting(\.pinPace))
+            }
+            RowDivider()
             SettingRow(title: "Show enemy jungler line",
                        hint: "From the kill feed and objectives only, never positions.") {
                 SettingSwitch(isOn: model.setting(\.showJunglerLine))
@@ -424,7 +437,7 @@ private struct OverlaySettings: View {
             }
         }
         SettingsSection(header: "Second display") {
-            SettingRow(title: "Companion window", hint: "Show champion select and live stats on another screen. Automatic follows League when you move it. Independent of the in-game overlay.") {
+            SettingRow(title: "Companion window", hint: "Show League draft and live stats or your TFT planner on another screen. Automatic follows League when you move it. Independent of the in-game overlay.") {
                 DisplayPicker(model: model)
             }
         }

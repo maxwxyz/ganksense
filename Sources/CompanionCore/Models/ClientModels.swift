@@ -20,6 +20,7 @@ public struct ChampSelectInfo: Sendable, Equatable {
     /// the locked enemy picks, only when the client gives no enemy positions (normal draft): the advisor
     /// guesses the lane opponent from these.
     public var enemyPicks: [Int]
+    public var revealedEnemies: [Int] = []
     /// banned or locked champions (both teams).
     public var unavailable: Set<Int>
     /// my teammates' picks or hovers (champion keys), without me.

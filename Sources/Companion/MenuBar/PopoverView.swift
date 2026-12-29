@@ -46,6 +46,13 @@ struct PopoverView: View {
             Spacer(minLength: 8)
             StatusPill(text: coordinator.tft.active ? "TFT" : Self.statusText(model.inChampSelect ? .client(.champSelect) : coordinator.phase, demo: model.isDemo),
                        live: coordinator.phase == .inGame)
+            Button { model.openCompanion?() } label: {
+                Image(systemName: "display").font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.secondaryText).frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .help("Companion window")
+            .accessibilityLabel("Companion window")
             Button { model.openHistory?() } label: {
                 Image(systemName: "clock.arrow.circlepath")
                     .font(.system(size: 13, weight: .medium))

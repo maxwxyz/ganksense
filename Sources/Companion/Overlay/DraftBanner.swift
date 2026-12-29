@@ -11,6 +11,15 @@ struct DraftBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 10) {
+                Text(model.draftSource).foregroundStyle(LeagueTheme.teal).lineLimit(1)
+                if let keystone = model.shownRunes?.keystoneName { Text(keystone).lineLimit(1) }
+                if !slim { OpponentPicker(model: model) }
+                Spacer(minLength: 0)
+                Button("Companion") { model.openCompanion?() }
+                Button("Settings") { model.openSettings?() }
+            }
+            .controlSize(.small)
             if model.draftStep == .ban {
                 bans
             } else {
@@ -26,14 +35,26 @@ struct DraftBanner: View {
         .environment(\.colorScheme, .dark)
     }
 
+    @ViewBuilder private func examples(bans: Bool) -> some View {
+        if let info = model.coordinator.champSelectInfo, let catalog = model.coordinator.championCatalog {
+            let options = DraftExample.examples(info: info, catalog: catalog, bans: bans)
+            if options.isEmpty {
+                Text("No role examples available")
+            } else {
+                Text((bans ? "Threats" : "Role examples") + " · " +
+                     options.map { slim ? $0.name : "\($0.name) (\($0.reason))" }.joined(separator: "  ·  "))
+                    .foregroundStyle(LeagueTheme.muted).lineLimit(1).minimumScaleFactor(0.75)
+            }
+        }
+    }
+
     @ViewBuilder private var bans: some View {
         let options = model.draftBans
         HStack(spacing: 12) {
             Text("Ban ideas").leagueLabel(color: LeagueTheme.gold)
             if let champion = advisor.adviceChampion { Text("Counters to \(champion)") }
             if options.isEmpty {
-                Text(advisor.myChampionID == nil ? "Hover your champion to see counters" : "No available counters yet")
-                    .foregroundStyle(LeagueTheme.muted)
+                examples(bans: true)
             }
             if slim { Text(options.map(\.name).joined(separator: "  ·  ")) }
         }
@@ -58,9 +79,9 @@ struct DraftBanner: View {
     @ViewBuilder private var picks: some View {
         let ideas = model.coordinator.pickIdeas
         HStack(spacing: 12) {
-            Text("Your pool").leagueLabel(color: LeagueTheme.gold)
+            Text(ideas.isEmpty ? "Pick ideas" : "Your pool").leagueLabel(color: LeagueTheme.gold)
             if ideas.isEmpty {
-                Text("No games on available champions in your local history").foregroundStyle(LeagueTheme.muted)
+                examples(bans: false)
             } else if slim {
                 Text(ideas.map(\.name).joined(separator: "  ·  ")).lineLimit(1)
             }

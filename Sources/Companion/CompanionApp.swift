@@ -63,6 +63,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let companionDisplay = CompanionDisplayController(model: model)
         companionDisplay.start()
         self.companionDisplay = companionDisplay
+        model.openCompanion = { [weak self] in
+            self?.statusItem?.close()
+            self?.companionDisplay?.showWindow()
+        }
         let scoutCard = ScoutCardController(model: model)
         scoutCard.start()
         self.scoutCard = scoutCard

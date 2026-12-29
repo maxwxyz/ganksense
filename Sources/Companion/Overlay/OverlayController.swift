@@ -174,7 +174,12 @@ final class OverlayController {
             }
             content.insights = MatchInsights(snapshot)
             content.liveComparison = c.liveComparison
-            if c.liveStatus == .connected { content.timers = c.buffReadings }
+            if c.liveStatus == .connected {
+                content.timers = c.buffReadings
+                content.pace = c.livePace
+                content.tip = c.liveTip
+                content.spells = snapshot.enemies.prefix(5).map(MatchRow.init).filter { !$0.spells.isEmpty }
+            }
             content.comparison = c.personalComparison
             detectTriggers(content: content)
             set(\.content, content)
@@ -309,12 +314,14 @@ final class OverlayController {
         let full = preview != .off ? !alertsDemo : moment != .alive
         let gold = (moment == .tab || moment == .dead) && full
         let pinGoal = moment == .alive && settings.pinGoal && state.content.goal != nil
-        if full || pinGoal || !alertTimers.isEmpty || state.content.timers.contains(where: \.pickup) {
+        let pinPace = moment == .alive && settings.pinPace && state.content.pace != nil
+        if full || pinGoal || pinPace || !alertTimers.isEmpty || state.content.timers.contains(where: \.pickup) {
             collapseTask?.cancel(); collapseTask = nil
             var transaction = Transaction()
             transaction.disablesAnimations = !state.active
             withTransaction(transaction) {
                 set(\.pinGoal, pinGoal)
+                set(\.pinPace, pinPace)
                 set(\.full, full)
                 set(\.showGold, gold)
                 set(\.alerts, alertTimers)
@@ -338,6 +345,7 @@ final class OverlayController {
         withTransaction(t) {
             set(\.full, false); set(\.showGold, false); set(\.alerts, [:])
             set(\.pinGoal, false)
+            set(\.pinPace, false)
             set(\.rails, OverlayRails())
         }
     }
