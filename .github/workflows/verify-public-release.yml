@@ -67,7 +67,7 @@ jobs:
           repo="$GITHUB_REPOSITORY"
           tag=v0.2.1-preview.8
           inspect() {
-            /usr/bin/lipo -verify_arch arm64 "$app/Contents/MacOS/ganksense"
+            [[ "$(/usr/bin/lipo -archs "$app/Contents/MacOS/ganksense")" == arm64 ]]
             codesign --verify --deep --strict "$app"
             plist="$app/Contents/Info.plist"
             [[ "$(plutil -extract GankSenseReleaseVersion raw -o - "$plist")" == "${tag#v}" ]]
