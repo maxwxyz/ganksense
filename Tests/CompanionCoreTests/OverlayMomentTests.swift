@@ -70,5 +70,6 @@ import Testing
     #expect(LeagueProcess.identify(bundleID: nil, executable: "LeagueofLegends") == .game)
     #expect(LeagueProcess.identify(bundleID: "com.riotgames.LeagueofLegends.LeagueClientUx",
                                    executable: "League of Legends") == .client)
+    #expect(LeagueProcess.identify(bundleID: nil, executable: "LeagueClientUx") == .client)
     #expect(LeagueProcess.identify(bundleID: "com.example.browser", executable: "Browser") == nil)
 }

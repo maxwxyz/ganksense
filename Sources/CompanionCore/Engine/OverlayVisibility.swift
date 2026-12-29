@@ -74,7 +74,7 @@ package enum LeagueProcess: Equatable, Sendable {
         if id?.hasPrefix("com.riotgames.leagueoflegends.leagueclient") == true { return .client }
         switch executable?.lowercased() {
         case "leagueoflegends", "league of legends": return .game
-        case "leagueclient": return .client
+        case "leagueclient", "leagueclientux": return .client
         default: return nil
         }
     }

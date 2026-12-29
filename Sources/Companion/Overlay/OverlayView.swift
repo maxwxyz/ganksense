@@ -58,6 +58,7 @@ final class OverlayState {
     var full = false
     var pinGoal = false
     var pinPace = false
+    var pinTips = false
     var alerts: [OverlayAlert: AlertTimer] = [:]
     /// The current moment allows the item value card.
     var showGold = false
@@ -101,6 +102,7 @@ final class OverlayState {
             case .jungler: c.jungler == nil ? nil : .jungler
             }
         }
+        if pinTips, c.tip != nil { rows.append(.coaching) }
         if pinPace, c.pace != nil { rows.insert(.pace, at: 0) }
         if pinGoal, c.goal != nil, !rows.contains(.goal) { rows.insert(.goal, at: 0) }
         if c.timers.contains(where: \.pickup) { rows.insert(.timers, at: 0) }

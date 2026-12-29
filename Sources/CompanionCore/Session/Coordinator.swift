@@ -91,6 +91,21 @@ public final class Coordinator {
     public private(set) var champSelectInfo: ChampSelectInfo?
     public private(set) var chosenOpponent: Int?
 
+    /// Only retry the active pick or live game. No changes to the chosen provider or loadout.
+    public func retryBuild() {
+        guard settings.useOPGG else { return }
+        if phase == .client(.champSelect), let info = champSelectInfo {
+            advisor.reset()
+            prefetchTask?.cancel()
+            prefetchKey = nil
+            handleChampSelect(info)
+        } else if phase == .inGame, let game = session, liveStatus == .connected, let base = game.base {
+            game.baseFetch?.cancel()
+            game.baseFetch = nil
+            fetchOPGGBuild(for: game, championID: base.champion, role: base.role, aram: game.baseIsARAM == true)
+        }
+    }
+
     public func selectOpponent(_ key: Int?) {
         guard phase == .client(.champSelect), let info = champSelectInfo, !info.isARAM,
               key.map({ info.revealedEnemies.contains($0) }) ?? true else { return }
@@ -1156,8 +1171,7 @@ private extension Coordinator {
                                        gameTime: gameTime, classifier: engine.classifier)
         ensureBaseBuild(game, snapshot: s, engine: engine)
         ensureAugments(game, snapshot: s, engine: engine)
-        let options = engine.ranked(snapshot: s, base: game.base).map { ItemRef($0.item) }
-        if options != itemOptions { itemOptions = options }
+        var options = [ItemRef]()
         if let me = s.me {
             let owned = Set(me.items.map(\.itemID))
             if itemQueue.contains(where: { owned.contains($0.id) }) {
@@ -1165,7 +1179,8 @@ private extension Coordinator {
             }
         }
         suggestion = engine.suggest(snapshot: s, base: game.base, previous: suggestion,
-                                    queue: itemQueue.map(\.id))
+                                    queue: itemQueue.map(\.id), choices: &options)
+        if options != itemOptions { itemOptions = options }
         let alerts = game.spikes.update(s, catalog: engine.catalog)
         game.logSpikes(alerts, at: gameTime)
         enqueueSpikes(alerts)

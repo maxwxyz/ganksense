@@ -73,3 +73,28 @@ struct OPGGClientTests {
         #expect(OPGGTestSupport.contents(cacheDir) == ["16.10.1", "16.24.1", "notes"])
     }
 }
+
+extension OPGGClientTests {
+    @Test func probeIgnoresCacheAndRejectsAnUnusableResponse() async throws {
+        OPGGStubProtocol.reset(.respond(status: 200, body: OPGGFixtures.jinxResponse))
+        let client = OPGGClient(session: OPGGTestSupport.makeSession(), cacheDir: cacheDir, patch: "16.23.1")
+        _ = try #require(await client.baseBuild(championID: "Jinx", role: .adc))
+        #expect(await client.testConnection())
+        #expect(OPGGStubProtocol.requestCount() == 2)
+        OPGGStubProtocol.reset(.respond(status: 200, body: #"{"result":{"content":[{"text":"no data"}]}}"#))
+        #expect(await !client.testConnection())
+        #expect(OPGGStubProtocol.requestCount() == 1)
+    }
+}
+
+@Test func structuredProviderResponseIsKeptWhenThereIsNoCompactClassPayload() throws {
+    let body = #"""
+    {"result":{"structuredContent":{"data":{"core_items":[{"ids":[2523,3085,3031]}],
+      "summoner_spells":{"ids":[4,14]},"weak_counters":[{"champion_id":1,"champion_name":"Annie","win_rate":0.54,"play":354}]}}}}
+    """#
+    let text = try #require(OPGGTestSupport.extractText(body))
+    let parsed = try OPGGParser.parse(text)
+    #expect(OPGGClient.build(from: parsed.root, headers: parsed.headers)?.core == [2523, 3085, 3031])
+    let advice = try #require(OPGGClient.advice(from: parsed.root, headers: parsed.headers))
+    #expect(advice.counters.first?.name == "Annie" && advice.spellNames == ["Flash", "Ignite"])
+}

@@ -187,29 +187,29 @@ private struct CompanionBoard: View {
     private var league: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                    if c.phase == .client(.champSelect) {
-                        draft
-                    } else if c.phase != .inGame {
-                        HStack {
-                            Button("History") { model.openHistory?() }
-                            if let record = c.latestReviewableRecord {
-                                Button("Review last game") { model.openGameReview?(record) }
-                            }
-                            Button("Teamfight Tactics") { model.openTFT?() }
-                            Button("Settings") { model.openSettings?() }
+                if c.phase == .client(.champSelect) {
+                    draft
+                } else if c.phase != .inGame {
+                    HStack {
+                        Button("History") { model.openHistory?() }
+                        if let record = c.latestReviewableRecord {
+                            Button("Review last game") { model.openGameReview?(record) }
                         }
-                        PracticeEditor(model: model)
-                        ClientSection(model: model)
-                    } else if let snapshot = c.snapshot, c.liveStatus == .connected {
-                        live(snapshot)
-                        MatchDashboard(model: model, snapshot: snapshot)
-                    } else {
-                        Text(c.waitingForPlayer ? "Waiting for your champion" : "Waiting for live game data")
-                        if let plan = c.loadingPlan { Text(plan) }
+                        Button("Teamfight Tactics") { model.openTFT?() }
+                        Button("Settings") { model.openSettings?() }
                     }
+                    PracticeEditor(model: model)
+                    ClientSection(model: model)
+                } else if let snapshot = c.snapshot, c.liveStatus == .connected {
+                    live(snapshot)
+                    MatchDashboard(model: model, snapshot: snapshot)
+                } else {
+                    Text(c.waitingForPlayer ? "Waiting for your champion" : "Waiting for live game data")
+                    if let plan = c.loadingPlan { Text(plan) }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(18)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(18)
         }
     }
 
