@@ -29,6 +29,11 @@ jobs:
           f.write_text(json.dumps(data))
           f = Path("Sources/Companion/Overlay/TabWatcher.swift")
           original = f.read_text()
+          # Simulate the foreground app only. Do not monitor any real keyboard events.
+          original = original.replace("guard let app else { return false }",
+                                      'if CommandLine.arguments.contains("--demo") { return true }\n        guard let app else { return false }')
+          original = original.replace("private func tick() {",
+                                      'private func tick() {\n        if CommandLine.arguments.contains("--demo") { return }')
           assert original.count("var shopOpen: Bool { shop.open }") == 1
           f.write_text(original.replace("var shopOpen: Bool { shop.open }", "var demoShop = false\n    var shopOpen: Bool { demoShop || shop.open }"))
           f = Path("Sources/Companion/Overlay/OverlayController.swift")
@@ -47,11 +52,56 @@ jobs:
                   Task { @MainActor in
                       var opened = false, checkedWindows = false
                       var first = false, respawn = false, checkedShop = false
+                      // Cover the live HUD with an opaque non-activating window. isVisible stays true.
+                      guard let display = NSScreen.screens.first else { fatalError("Missing game screen") }
+                      let cover = NSPanel(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
+                                          backing: .buffered, defer: false)
+                      cover.backgroundColor = .black
+                      cover.isOpaque = true
+                      cover.hidesOnDeactivate = false
+                      cover.ignoresMouseEvents = true
+                      cover.level = panel.level
+                      cover.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+                      cover.animationBehavior = .none
+                      @MainActor func inFront(_ a: NSWindow, of b: NSWindow) -> Bool {
+                          guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                              kCGNullWindowID) as? [[String: Any]] else { return false }
+                          let ids = windows.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue }
+                          guard let x = ids.firstIndex(of: a.windowNumber), let y = ids.firstIndex(of: b.windowNumber) else { return false }
+                          return x < y
+                      }
+                      @MainActor func captureHUD(_ window: NSWindow, as name: String) {
+                          guard let view = window.contentView else { fatalError("Missing HUD content") }
+                          view.layoutSubtreeIfNeeded()
+                          guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { fatalError("Missing bitmap") }
+                          view.cacheDisplay(in: view.bounds, to: bitmap)
+                          guard let bytes = bitmap.representation(using: .png, properties: [:]) else { fatalError("Missing PNG") }
+                          try! bytes.write(to: URL(fileURLWithPath: name + ".png"))
+                      }
+                      @MainActor func verifyRaised(_ name: String) {
+                          guard inFront(panel, of: cover), inFront(otherPanel, of: cover),
+                                panel.alphaValue > 0.99, otherPanel.alphaValue > 0.99,
+                                state.rails.main.cards.contains(.jungler),
+                                !state.rails.opposite.cards.isEmpty,
+                                state.rails.main.scale == state.rails.opposite.scale,
+                                abs(panel.frame.width - otherPanel.frame.width) < 2 else {
+                              print(model.overlayDiagnostics.report)
+                              fatalError("Missing panels or unequal scales during \(name)")
+                          }
+                          print("Verified both edges, jungle on right, scale \(state.rails.main.scale) during \(name)")
+                      }
+                      var waitingForDeath = false
                       for _ in 0..<600 {
                           try? await Task.sleep(for: .milliseconds(150))
                           guard let time = coordinator.snapshot?.gameData?.gameTime else { continue }
                           if !opened, time >= 420 {
                               precondition(model.tftReference.catalog?.units.count == 94)
+                              var config = coordinator.settings
+                              config.overlayPreset = .everything
+                              config.pinTips = true
+                              config.pinPace = true
+                              config.pinGoal = true
+                              coordinator.updateSettings(config)
                               model.openCompanion?()
                               model.openTFT?()
                               opened = true
@@ -79,6 +129,9 @@ jobs:
                               checkedWindows = true
                           }
                           if !checkedShop, time >= 480, time <= 750, state.content.suggestion != nil {
+                              cover.level = panel.level
+                              cover.orderFrontRegardless()
+                              guard inFront(cover, of: panel), inFront(cover, of: otherPanel) else { fatalError("No obstruction before shop") }
                               tab.demoShop = true
                               tab.onShopChange?()
                               try? await Task.sleep(for: .milliseconds(300))
@@ -93,30 +146,17 @@ jobs:
                                   fatalError("Shop did not show a visible panel")
                               }
                               print("Verified click-through shop panel, gold, item suggestion and display number")
+                              verifyRaised("shop")
+                              cover.orderFrontRegardless()
                               tab.demoShop = false
                               tab.onShopChange?()
+                              try? await Task.sleep(for: .milliseconds(180))
+                              verifyRaised("shop dismissal")
+                              cover.orderOut(nil)
                               precondition(state.moment == .alive)
                               print("Verified return to in-lane mode after shop dismissal")
                               precondition(state.visibleCards.contains(.jungler) && state.content.jungler != nil)
                               print("Verified the persistent enemy jungle row without holding Tab")
-                              // Cover the live HUD with an opaque non-activating window. isVisible stays true.
-                              guard let display = panel.screen else { fatalError("Missing game screen") }
-                              let cover = NSPanel(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
-                                                  backing: .buffered, defer: false)
-                              cover.backgroundColor = .black
-                              cover.isOpaque = true
-                              cover.hidesOnDeactivate = false
-                              cover.ignoresMouseEvents = true
-                              cover.level = panel.level
-                              cover.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-                              cover.animationBehavior = .none
-                              @MainActor func inFront(_ a: NSWindow, of b: NSWindow) -> Bool {
-                                  guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
-                                      kCGNullWindowID) as? [[String: Any]] else { return false }
-                                  let ids = windows.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue }
-                                  guard let x = ids.firstIndex(of: a.windowNumber), let y = ids.firstIndex(of: b.windowNumber) else { return false }
-                                  return x < y
-                              }
                               cover.orderFrontRegardless()
                               cover.displayIfNeeded()
                               try? await Task.sleep(for: .milliseconds(130))
@@ -189,9 +229,31 @@ jobs:
                               print("Verified a card remains pinned after Tab release")
                               state.temporaryPin = nil
                               refreshActive()
+                              try? await Task.sleep(for: .milliseconds(300))
+                              cover.orderFrontRegardless()
+                              try? await Task.sleep(for: .milliseconds(1650))
+                              verifyRaised("late obstruction without any input")
+                              cover.orderOut(nil)
+                              tab.onQuickCommand?(.menu)
+                              try? await Task.sleep(for: .milliseconds(650))
+                              guard quickHUD.isOpen, let menu = NSApp.windows.first(where: { $0.title == "GankSense in-game settings" && $0.isVisible }),
+                                    menu.styleMask.contains(.nonactivatingPanel), !menu.canBecomeMain else { fatalError("No in-game settings panel") }
+                              captureHUD(menu, as: "QuickSettings")
+                              tab.onQuickCommand?(.restore)
+                              precondition(!quickHUD.isOpen)
+                              print("Verified in-game settings and Restore HUD")
                               checkedShop = true
                           }
-                          if time == 810, first, state.moment == .alive, !state.full { respawn = true }
+                          if time == 750, !waitingForDeath {
+                              cover.orderFrontRegardless()
+                              waitingForDeath = true
+                          }
+                          if time == 810, first, state.moment == .alive, !state.full, !respawn {
+                              try? await Task.sleep(for: .milliseconds(230))
+                              verifyRaised("respawn")
+                              cover.orderOut(nil)
+                              respawn = true
+                          }
                           guard time == 780 || time == 830, shown, state.active, state.full,
                                 state.moment == .dead, !tabHeld, let card = state.content.insights, card.dead,
                                 state.visibleCards.contains(.insights) else { continue }
@@ -203,6 +265,12 @@ jobs:
                           if time == 780, !first, card.respawnSeconds == 22, card.gold == 2050,
                              state.visibleCards.contains(.nextBuy), state.content.suggestion != nil {
                               guard model.overlayDiagnostics.report.contains("Death") else { fatalError("Missing death decision") }
+                              guard waitingForDeath else { fatalError("Expected obstruction before death") }
+                              try? await Task.sleep(for: .milliseconds(250))
+                              verifyRaised("death with shopping advice")
+                              captureHUD(panel, as: "DeathRight")
+                              captureHUD(otherPanel, as: "DeathLeft")
+                              cover.orderFrontRegardless()
                               first = true
                               print("Verified death despite false roster flag with 22s, 2050 gold, a next purchase and a visible click-through panel")
                           }
@@ -229,4 +297,7 @@ jobs:
             Settings.png
             GankSense.png
             Teams.png
+            QuickSettings.png
+            DeathRight.png
+            DeathLeft.png
             Teamfight Tactics.png
