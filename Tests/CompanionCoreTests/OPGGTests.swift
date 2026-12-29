@@ -110,6 +110,7 @@ extension OPGGClientTests {
         OPGGTestSupport.age(cacheDir, hours: 30)
         OPGGStubProtocol.reset(.respond(status: 429, body: "Sensitive"))
         #expect(await client.baseBuild(championID: "Jinx", role: .adc) != nil)
+        await activity.flushEvents()
         #expect(activity.entries.map(\.message) == [
             "Items · ADC · HTTP 200 · usable",
             "Items · ADC · cache hit · usable",
@@ -128,22 +129,28 @@ extension OPGGClientTests {
         OPGGStubProtocol.reset(.respond(status: 200, body:
             #"{"result":{"structuredContent":{"data":{"summoner_spells":{"ids":[4,14]}}}}}"#))
         _ = await client.advice(championID: "PrivateChampion", role: .mid)
+        await activity.flushEvents()
         #expect(activity.entries.last?.message.contains("no runes · spells · no skills · 0 counters") == true)
         OPGGStubProtocol.reset(.respond(status: 200, body: #"{"result":{"content":[{"text":"Private malformed content"}]}}"#))
         _ = await client.championPool(gameName: "PrivateName", tagLine: "PrivateTag", region: "PrivateRegion")
+        await activity.flushEvents()
         #expect(activity.entries.last?.message == "Scout pool · HTTP 200 · could not parse reply")
         #expect(activity.failed)
         OPGGStubProtocol.reset(.respond(status: 200, body: #"{"result":{"structuredContent":{"data":{}}}}"#))
         _ = await client.matchupTip(championID: "PrivateChampion", championName: "PrivateName",
                                     opponentID: "PrivateOther", opponentName: "PrivateOther", role: .mid)
+        await activity.flushEvents()
         #expect(activity.entries.last?.message == "Matchup · MID · HTTP 200 · no usable recommendations")
         OPGGStubProtocol.reset(.respond(status: 200, body: #"{"error":{"message":"Private"}} "#))
         _ = await client.augments(championKey: 123456)
+        await activity.flushEvents()
         #expect(activity.entries.last?.message == "ARAM augments · HTTP 200 · provider error or missing content")
         #expect(activity.summary.contains("3 unusable replies"))
         OPGGStubProtocol.reset(.respond(status: 200, body: OPGGFixtures.jinxResponse))
         #expect(await client.testConnection())
+        await activity.flushEvents()
         #expect(!activity.failed)
+        await activity.flushEvents()
         #expect(activity.entries.last?.message == "Test · Jinx ADC items · HTTP 200 · usable")
         #expect(!activity.report.contains("Private"))
         #expect(!activity.report.contains("123456"))
@@ -162,8 +169,18 @@ extension OPGGClientTests {
         let report = await client.testRecommendations()
         #expect(report == "Items available · no runes · 0 counters · matchup available")
         #expect(OPGGStubProtocol.requestCount() == 3)
+        await activity.flushEvents()
         #expect(activity.entries.count == 3)
         #expect(activity.entries.allSatisfy { $0.message.hasPrefix("Test · ") })
         #expect(OPGGTestSupport.contents(cacheDir).isEmpty)
+    }
+}
+
+
+private extension ProviderActivity {
+    func flushEvents() async {
+        await withCheckedContinuation { continuation in
+            enqueue { _ in continuation.resume() }
+        }
     }
 }

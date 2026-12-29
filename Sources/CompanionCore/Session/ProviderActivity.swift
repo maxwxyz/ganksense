@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import Synchronization
 
 /// Keep only a short in-memory timeline. No player names, game IDs, request arguments,
 /// URLs, error strings or response text pass into the diagnostic entries.
@@ -72,7 +73,18 @@ public final class ProviderActivity {
     private var match: (requests: Int, hits: Int)?
     private enum Stage { case draft, live, ended }
     private var stage = Stage.ended
-    @ObservationIgnored private var sequence = 0
+    private nonisolated let sequence = Mutex<Int>(0)
+
+    // IDs are the only state shared with the networking actor. Submit all UI work
+    // in FIFO order without making a network deadline depend on main-actor latency.
+    nonisolated func nextID() -> Int {
+        sequence.withLock { counter in counter += 1; return counter }
+    }
+
+    nonisolated func enqueue(_ event: @escaping @MainActor @Sendable (ProviderActivity) -> Void) {
+        DispatchQueue.main.async { event(self) }
+    }
+
     @ObservationIgnored private var lastContext: String?
 
     public var summary: String {
@@ -105,17 +117,17 @@ public final class ProviderActivity {
         if success { lastAnswer = Date() }
     }
 
-    @discardableResult private func append(_ message: String) -> Int {
-        sequence += 1
+    @discardableResult private func append(_ message: String, id: Int? = nil) -> Int {
+        let sequence = id ?? nextID()
         if entries.count == Self.limit { entries.removeFirst() }
         entries.append(Entry(id: sequence, date: Date(), message: message))
         return sequence
     }
 
-    func begin(_ resource: Resource) -> Int {
+    @discardableResult func begin(_ resource: Resource, id: Int? = nil) -> Int {
         started()
         if stage != .ended, !resource.isProbe { match?.requests += 1 }
-        return append(resource.label + " · requesting")
+        return append(resource.label + " · requesting", id: id)
     }
 
     /// Update the original request in place, even when parallel requests finish out of order.
