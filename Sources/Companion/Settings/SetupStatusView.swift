@@ -90,6 +90,7 @@ struct SetupStatusView: View {
             }
         }
         if coordinator.settings.useOPGG || !activity.entries.isEmpty { activitySection }
+        OverlayDiagnosticsView(model: model)
         HStack {
             Button("Refresh") { Task { await refresh() } }
             Spacer()
@@ -99,6 +100,7 @@ struct SetupStatusView: View {
                     live: coordinator.liveStatus, mode: coordinator.currentMode,
                     online: coordinator.settings.useOPGG, failed: activity.failed, windowFound: windowFound)
                     + "\n" + coordinator.providerStatus + "\n" + activity.report
+                    + "\n" + model.overlayDiagnostics.report
                 NSPasteboard.general.clearContents()
                 copied = NSPasteboard.general.setString(text, forType: .string)
             }
