@@ -100,9 +100,13 @@ final class AppModel {
     /// the champ select banner with sample data (settings demo, or --popover-preview champselect).
     var champSelectPreview = false
 
-    /// settings: shows the banner with sample data until it's closed or a real champ select starts.
+    var canPreviewOverlays: Bool {
+        OverlayVisibility.canPreview(phase: coordinator.phase, tftActive: coordinator.tft.active)
+    }
+
+    /// Keep sample advice out of real drafts and games.
     func startBannerDemo() {
-        guard !champSelectPreview, coordinator.phase != .client(.champSelect) else { return }
+        guard !champSelectPreview, canPreviewOverlays else { return }
         draftApply = nil
         bannerDismissed = false
         bannerExpanded = false
@@ -126,21 +130,17 @@ final class AppModel {
 
     var inChampSelect: Bool { champSelectPreview || coordinator.phase == .client(.champSelect) }
 
-    /// the page matched to my lane opponent, when op.gg has enough games on it and it differs from the standard one.
-    var matchupRunes: RunePage? {
-        let advisor = coordinator.advisor
-        guard let page = advisor.matchup?.runes, page.perkIDs != advisor.advice?.runes?.perkIDs else { return nil }
-        return page
-    }
-
     /// false: the standard page even when a matchup page exists. back to the matchup page each champ select.
     var preferMatchupRunes = true
 
     /// the page the banner shows and Apply writes.
-    var shownRunes: RunePage? {
-        if preferMatchupRunes, let page = matchupRunes { return page }
-        return coordinator.advisor.advice?.runes
+    var runeChoice: DraftRuneChoice {
+        let advisor = coordinator.advisor
+        return DraftRuneChoice(standard: advisor.advice?.runes, matchup: advisor.matchup?.runes,
+                               preferMatchup: preferMatchupRunes)
     }
+
+    var shownRunes: RunePage? { runeChoice.page }
 
     /// debug preview: fixed record instead of the stored games.
     var personalRecordPreview: PersonalRecord?
@@ -171,7 +171,7 @@ final class AppModel {
             return "\(name) · Waiting for OP.GG"
         }
         let enemy = advisor.enemyName ?? "opponent"
-        if advisor.matchup?.runes != nil, preferMatchupRunes { return "\(name) · OP.GG runes vs \(enemy)" }
+        if runeChoice.usesMatchup { return "\(name) · OP.GG runes vs \(enemy)" }
         return "\(name) · OP.GG " + (shownRunes == nil ? "advice" : "standard runes")
     }
 
@@ -192,12 +192,12 @@ final class AppModel {
     }
 
     var shownBuild: BaseBuild? {
-        coordinator.draftBuild(matchup: preferMatchupRunes && matchupRunes != nil)
+        coordinator.draftBuild(matchup: runeChoice.usesMatchup)
     }
 
     func applyItems() {
         guard !champSelectPreview, !applyingDraft, let lcu, let build = shownBuild,
-              let request = coordinator.itemsForClick(matchup: preferMatchupRunes && matchupRunes != nil) else { return }
+              let request = coordinator.itemsForClick(matchup: runeChoice.usesMatchup) else { return }
         let status = DraftApplyStatus(selection: coordinator.champSelectInfo, page: nil, build: build, feedback: .applyingItems)
         draftApply = status
         Task {
@@ -213,7 +213,7 @@ final class AppModel {
             draftApply = DraftApplyStatus(selection: nil, page: page, build: shownBuild, feedback: .preview)
             return
         }
-        guard let lcu, let request = coordinator.loadoutForClick(page: page, matchup: preferMatchupRunes && matchupRunes != nil)
+        guard let lcu, let request = coordinator.loadoutForClick(page: page, matchup: runeChoice.usesMatchup)
         else { return }
         let status = DraftApplyStatus(selection: coordinator.champSelectInfo, page: page, build: shownBuild, feedback: .applyingLoadout)
         draftApply = status
@@ -250,7 +250,7 @@ final class AppModel {
             // throwaway store: the demo game is recorded like a real one. stores left by killed demo runs go too.
             let tmp = FileManager.default.temporaryDirectory
             let prefix = "\(AppInfo.name)-demo-"
-            for old in (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? [] where old.hasPrefix(prefix) {
+            for old in (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? [] where AppCleanup.isDemoStore(old) {
                 try? FileManager.default.removeItem(at: tmp.appendingPathComponent(old))
             }
             let dir = tmp.appendingPathComponent(prefix + UUID().uuidString, isDirectory: true)
@@ -368,15 +368,13 @@ final class AppModel {
         tftReference.forgetDownloads()
         coordinator.purgeHistory()
         await coordinator.flushPersistence()
-        let fm = FileManager.default
-        guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent(AppInfo.name, isDirectory: true) else { return false }
-        do {
-            try fm.removeItem(at: caches)
-        } catch CocoaError.fileNoSuchFile {
-            // No downloads yet.
-        } catch {
-            return false
+        if demoDirectory == nil {
+            do {
+                try AppCleanup.removeDownloads()
+            } catch {
+                AppLog.app.error("Could not remove all download caches")
+                return false
+            }
         }
         guard !coordinator.storageIssues.contains(.purge) else { return false }
         AppLog.app.notice("Deleted game history and caches")

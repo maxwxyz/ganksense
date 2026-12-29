@@ -148,9 +148,14 @@ private func realSleep(ms: Int) async {
         try #require(c.itemQueue == [pick])
         var missing = game
         missing.activePlayer = nil
-        for pause in [ScriptedLive.Item.notReady, .snap(missing)] {
+        var noClock = game
+        noClock.gameData = try decodeSnapshot(json: #"{"gameData":{"gameMode":"CLASSIC","mapNumber":11}}"#).gameData
+        var shortRoster = game
+        shortRoster.allPlayers.removeLast()
+        for pause in [ScriptedLive.Item.notReady, .snap(missing), .snap(noClock), .snap(shortRoster)] {
             live.set(pause)
             try #require(await eventually { c.waitingForPlayer })
+            #expect(c.gameClockRunning && c.records.isEmpty)
             #expect(c.itemQueue.isEmpty && c.itemOptions.isEmpty)
             live.set(.snap(game))
             try #require(await eventually { c.snapshot == game })
@@ -159,6 +164,14 @@ private func realSleep(ms: Int) async {
         }
         var purchased = game
         let index = try #require(game.allPlayers.firstIndex { $0 == game.me })
+        var missingInventory = game
+        missingInventory.allPlayers[index].hasInventory = false
+        live.set(.snap(missingInventory))
+        try #require(await eventually { c.snapshot == missingInventory })
+        #expect(c.itemQueue.isEmpty && c.itemOptions.isEmpty && c.suggestion == nil)
+        live.set(.snap(game))
+        try #require(await eventually { c.snapshot == game })
+        #expect(c.itemQueue == [pick] && c.suggestion?.next == pick)
         purchased.allPlayers[index].items.append(PlayerItem(itemID: pick.id))
         live.set(.snap(purchased))
         try #require(await eventually { c.snapshot == purchased })
@@ -180,6 +193,27 @@ private func realSleep(ms: Int) async {
         live.set(.snap(try midgame(time: 450)))
         try #require(await eventually { c.snapshot?.gameData?.gameTime == 450 })
         #expect(c.itemQueue.isEmpty)
+    }
+
+    @Test func missingDeadlineScoreDoesNotOverwriteTheLastReadingOrLatchAFailure() async throws {
+        let before = goalSnapshot(time: 599, cs: 69)
+        var gap = goalSnapshot(time: 600)
+        let partial = try decodeSnapshot(json: """
+        {"allPlayers":[{"championName":"Jinx","team":"ORDER","summonerName":"poopdog#swag","scores":{"kills":1}}]}
+        """)
+        gap.allPlayers[0] = try #require(partial.allPlayers.first)
+        let after = goalSnapshot(time: 601, cs: 71)
+        let end = goalSnapshot(time: 620, cs: 76, events: [GameEvent(id: 1, name: "GameEnd", time: 620)])
+        let c = makeCoordinator(live: ScriptedLive([.snap(before), .snap(gap), .snap(after), .snap(end)]))
+        c.start()
+        defer { c.stop() }
+        await c.waitForSettings()
+        c.setGoal(Goal(preset: .csAt10, target: 70))
+        c.leagueProcessChanged(clientRunning: false, gameRunning: true)
+        try #require(await eventually { c.records.count == 1 })
+        let result = try #require(c.records.first?.goalResult)
+        #expect(result.current == 70)
+        #expect(result.state == .achieved)
     }
 
     @Test func crashAndReconnectKeepsOneGame() async throws {

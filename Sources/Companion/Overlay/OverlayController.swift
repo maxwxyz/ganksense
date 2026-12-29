@@ -73,6 +73,7 @@ final class OverlayController {
     /// shows the overlay with static demo data at full opacity: 5 s, with a countdown (settings button) or until quit
     /// (`--overlay-preview`, always full opacity).
     func showPreview(persistent: Bool, aram: Bool = false, moment: OverlayMoment = .tab) {
+        guard persistent || model.canPreviewOverlays else { return }
         previewTask?.cancel()
         previewTask = Task { [weak self] in
             let sample = await PreviewData.overlay()
@@ -81,7 +82,7 @@ final class OverlayController {
                 self.model.overlayDiagnostics.record(.game, "Preview unavailable · Missing sample data")
                 return
             }
-            guard persistent || self.coordinator.phase != .inGame else { return }
+            guard persistent || self.model.canPreviewOverlays else { return }
             self.previewARAM = aram || Self.aramDemo
             self.previewMoment = moment
             self.previewContent = self.content(from: data)
@@ -120,14 +121,18 @@ final class OverlayController {
         let c = coordinator
         let settings = c.settings
 
-        if preview == .timed, c.phase == .inGame { endTimedPreview() }
-        let running = c.phase == .inGame && TabGate.isActiveSnapshot(c.snapshot)
+        // Read this even while idle so a new session also cancels a preview started between polls.
+        let canPreview = model.canPreviewOverlays
+        if preview == .timed, !canPreview { endTimedPreview() }
+        let feed = OverlayVisibility.feed(phase: c.phase, status: c.liveStatus, snapshot: c.snapshot)
+        let running = feed == .live
         let liveVisible = running && settings.overlayEnabled
+        let stalled = preview == .off && settings.overlayEnabled && feed == .stalled
         // A game can switch to fullscreen without a fresh workspace activation notification.
         if running { tab.syncFrontmost() }
         let background = liveVisible && OverlayVisibility.isBackgroundGame(
             gameFrontmost: tab.gameFrontmost, preview: preview != .off, demo: model.isDemo)
-        if background, shown {
+        if background || stalled, shown {
             // Order out before stopping Tab. Releasing it can synchronously refresh the remaining alert rows.
             hide()
             set(\.active, false)
@@ -141,6 +146,12 @@ final class OverlayController {
             gameFrontmost: tab.gameFrontmost, enabled: tabEnabled || buffs),
             tab: tabEnabled, buffs: buffs)
 
+        if stalled {
+            // Let existing alert deadlines expire without replaying them on recovery.
+            model.overlayDiagnostics.record(.game, c.waitingForPlayer ?
+                "Waiting for a unique player identity" : "Waiting for live game data")
+            return
+        }
         if preview != .off, var previewContent {
             if !settings.showJunglerLine { previewContent.jungler = nil }
             if !settings.showGoldLead { previewContent.goldLead = nil }

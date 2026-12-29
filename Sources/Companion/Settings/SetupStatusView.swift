@@ -58,7 +58,7 @@ struct SetupStatusView: View {
             RowDivider()
             SettingRow(title: "Overlay", hint: overlayHint) {
                 Button("Show for 5 s") { model.showOverlayPreview?() }
-                    .disabled(model.showOverlayPreview == nil || coordinator.phase == .inGame)
+                    .disabled(model.showOverlayPreview == nil || !model.canPreviewOverlays)
             }
             RowDivider()
             SettingRow(title: "OP.GG", hint: coordinator.settings.useOPGG ? activity.summary + " since launch" : "Off") {

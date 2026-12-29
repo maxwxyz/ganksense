@@ -369,9 +369,10 @@ public final class Coordinator {
     public func loadoutForClick(page: RunePage, matchup: Bool) -> Loadout? {
         guard phase == .client(.champSelect), settings.useOPGG, let info = champSelectInfo, info.step == .finish,
               let key = info.championKey, let champion = championCatalog?.champion(key: key),
-              champion.id == advisor.myChampionID, let advice = advisor.advice else { return nil }
+              champion.id == advisor.myChampionID,
+              page == (matchup ? advisor.matchup?.runes : advisor.advice?.runes) else { return nil }
         let plan = itemsForClick(matchup: matchup)?.plan
-        let pair = info.spells?.recommendation(advice.spellIDs ?? [], flash: settings.flashSlot)
+        let pair = info.spells?.recommendation(advisor.advice?.spellIDs ?? [], flash: settings.flashSlot)
         return Loadout(selection: info, page: page, spells: pair, items: plan, spellGuard: spellGuard)
     }
 
@@ -1025,12 +1026,16 @@ private extension Coordinator {
 
     func handleSnapshot(_ s: LiveGameSnapshot) {
         notRunningStreak = 0
-        let clock = (s.gameData?.gameTime ?? 0) > 0
-        if clock != gameClockRunning { gameClockRunning = clock }
-        guard s.isReady, let me = s.me else {
+        guard s.isReady, let gameTime = s.gameData?.gameTime, let me = s.me else {
             handleNotReady(missingPlayer: s.isReady && s.hasLiveFeatures)
             return
         }
+        if session?.isTruncatedRoster(s, gameTime: gameTime) == true {
+            handleNotReady()
+            return
+        }
+        let clock = gameTime > 0
+        if clock != gameClockRunning { gameClockRunning = clock }
         if waitingForPlayer { waitingForPlayer = false }
         // summoner's rift, the practice tool and howling abyss only: other modes (arena, custom maps) get no session.
         // only summoner's rift is recorded (goal result, death review, history entry).
@@ -1040,7 +1045,6 @@ private extension Coordinator {
             reconcile()
             return
         }
-        let gameTime = s.gameData?.gameTime ?? 0
         guard let game = trackedSession(for: s, me: me, gameTime: gameTime) else { return }
         game.ingest(s, gameTime: gameTime, catalog: itemCatalog)
         liveResponding = true
@@ -1200,8 +1204,18 @@ private extension Coordinator {
                                        gameTime: gameTime, classifier: engine.classifier)
         ensureBaseBuild(game, snapshot: s, engine: engine)
         ensureAugments(game, snapshot: s, engine: engine)
+        let alerts = game.spikes.update(s, catalog: engine.catalog)
+        game.logSpikes(alerts, at: gameTime)
+        enqueueSpikes(alerts)
+        // Revalidate the saved queue once the inventory is available.
+        guard let me = s.me, me.hasInventory else {
+            if !itemQueue.isEmpty { itemQueue = [] }
+            if !itemOptions.isEmpty { itemOptions = [] }
+            suggestion = nil
+            return
+        }
         var options = [ItemRef]()
-        if let me = s.me, game.shopper?.matchesPlayer(me) == true {
+        if game.shopper?.matchesPlayer(me) == true {
             let owned = Set(me.items.map(\.itemID))
             game.shoppingList.removeAll { owned.contains($0) }
         } else {
@@ -1215,9 +1229,6 @@ private extension Coordinator {
         if itemQueue != queue { itemQueue = queue }
         game.shoppingList = queue.map(\.id)
         if options != itemOptions { itemOptions = options }
-        let alerts = game.spikes.update(s, catalog: engine.catalog)
-        game.logSpikes(alerts, at: gameTime)
-        enqueueSpikes(alerts)
     }
 
     func updateGoal(_ game: GameSession) {
@@ -1255,9 +1266,8 @@ private extension Coordinator {
         game.baseFetch = nil
         suggestion = nil
         let aram = s.isHowlingAbyss
-        // the champ select prefetch is a ranked build.
-        if settings.useOPGG, prefetchedARAM == aram, let prefetched = prefetchedBase,
-           prefetched.champion == championID, aram || prefetched.role == role {
+        if settings.useOPGG, prefetchedARAM == aram, prefetchedBase?.champion == championID,
+           let prefetched = prefetchedBase?.forLiveRole(role, aram: aram) {
             setBaseBuild(prefetched, for: game)
             return
         }
@@ -1274,8 +1284,9 @@ private extension Coordinator {
         guard settings.useOPGG, let buildSource, game.baseFetch == nil else { return }
         game.baseFetch = Task { [weak self, weak game] in
             guard !Task.isCancelled else { return }
-            guard let build = await buildSource.baseBuild(championID: championID, role: role, aram: aram),
-                  !Task.isCancelled, build.role == role, build.champion == championID,
+            guard let fetched = await buildSource.baseBuild(championID: championID, role: role, aram: aram),
+                  !Task.isCancelled, fetched.champion == championID,
+                  let build = fetched.forLiveRole(role, aram: aram),
                   let self, self.settings.useOPGG, let game, self.session === game else { return }
             self.setBaseBuild(build, for: game)
             if self.snapshot != nil { self.recompute(game) }

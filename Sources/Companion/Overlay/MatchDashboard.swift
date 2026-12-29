@@ -18,7 +18,7 @@ struct DraftControls: View {
             if let page = model.shownRunes {
                 HStack {
                     Text(page.keystoneName ?? "Rune page").font(.headline)
-                    if model.matchupRunes != nil {
+                    if model.runeChoice.canSwitch {
                         Toggle("Use matchup page", isOn: Binding(get: { model.preferMatchupRunes },
                                                                 set: { model.preferMatchupRunes = $0 }))
                     }
@@ -28,7 +28,7 @@ struct DraftControls: View {
             }
             if model.draftStep == .finish, model.shownBuild != nil || model.shownRunes != nil {
                 HStack {
-                    if model.shownRunes != nil, c.advisor.advice != nil {
+                    if model.shownRunes != nil {
                         Button("Apply loadout") { model.applyLoadout() }
                     }
                     if model.shownBuild != nil {
