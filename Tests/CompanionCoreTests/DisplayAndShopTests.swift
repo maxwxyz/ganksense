@@ -138,3 +138,25 @@ private let external = GameDisplay.Screen(id: 2, bounds: CGRect(x: -2560, y: -35
     game.allPlayers[0].respawnTimer = 0
     #expect(MatchInsights(game)?.dead == false)
 }
+
+@Test func companionFollowsOneForegroundTabHoldWithoutChangingManualSelection() {
+    var keys = TabHoldFilter()
+    func page(_ phase: AppPhase = .inGame, automatic: Bool = true, connected: Bool = true) -> CompanionDisplay.Page {
+        CompanionDisplay.page(phase: phase, connected: connected, automatic: automatic,
+                              details: true, tabHeld: keys.held)
+    }
+    keys.sample(tabDown: false, modifierDown: false)
+    #expect(page() == .overview)
+    #expect(page(automatic: false) == .details)
+    keys.sample(tabDown: true, modifierDown: true)
+    #expect(page() == .overview)
+    keys.sample(tabDown: false, modifierDown: false)
+    keys.sample(tabDown: true, modifierDown: false)
+    #expect(page() == .scoreboard)
+    #expect(page(automatic: false) == .scoreboard)
+    #expect(page(.client(.champSelect)) == .overview)
+    #expect(page(connected: false) == .overview)
+    for _ in 0..<TabHoldFilter.releaseSamples { keys.sample(tabDown: false, modifierDown: false) }
+    #expect(page() == .overview)
+    #expect(page(automatic: false) == .details)
+}

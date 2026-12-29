@@ -481,7 +481,7 @@ private struct OverlaySettings: View {
             }
             RowDivider()
             SettingRow(title: "Show while holding Tab",
-                       hint: "Reads the Tab key state only while League is in front. Nothing is recorded.") {
+                       hint: "Hold Tab in League to show the HUD and team lists in the companion window. Release to return. Nothing is recorded.") {
                 SettingSwitch(isOn: model.setting(\.showWhileHoldingTab))
             }
             RowDivider()
@@ -491,7 +491,7 @@ private struct OverlaySettings: View {
             }
         }
         SettingsSection(header: "Second display") {
-            SettingRow(title: "Companion window", hint: "Show League draft and live stats or your TFT planner on another screen. Automatic follows League when you move it. Independent of the in-game overlay.") {
+            SettingRow(title: "Companion window", hint: "Show draft, live stats or your TFT planner on another screen. In League, hold Tab for both teams and release for the overview. Works with the HUD off when Show while holding Tab is on.") {
                 DisplayPicker(model: model)
             }
         }

@@ -54,6 +54,7 @@ final class OverlayController {
         tab.onChange = { [weak self] held in
             guard let self else { return }
             self.tabHeld = held
+            self.model.companionTabHeld = held
             AppLog.app.notice("Tab \(held ? "held" : "released", privacy: .public)")
             self.refreshActive()
         }
@@ -152,7 +153,7 @@ final class OverlayController {
         // Sample enabled shortcuts only during a foreground game.
         let buffs = settings.buffShortcuts && c.snapshot?.isHowlingAbyss == false && c.liveStatus == .connected
         let shopEnabled = settings.overlayEnabled && settings.showShopOverlay
-        let tabEnabled = settings.overlayEnabled && settings.showWhileHoldingTab
+        let tabEnabled = settings.showWhileHoldingTab && (settings.overlayEnabled || !settings.companionDisplay.isEmpty)
         let pointer = liveVisible && settings.clickToPin
         let lane = liveVisible && settings.laneShortcuts && c.snapshot?.isHowlingAbyss == false
         if !pointer || !tab.gameFrontmost { click = CardClick() }
