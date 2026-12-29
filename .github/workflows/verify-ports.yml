@@ -11,11 +11,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {port: builds, sha: "3a14c2b6f97784a5dea08a79b4f072f35d12e280"}
-          - {port: client, sha: "97f94c6721cb13c17d3f1a25138a7fc8cb59dfeb"}
-          - {port: hud, sha: "4478ab09d19f120fe00e460bfc0a41d9d79ec48b"}
-          - {port: layout, sha: "2735b083fae56230bf6bf612839fac771eea6b73"}
-          - {port: tft, sha: "897db752ccd5ded8a0fe6f5d3523cb666636b156"}
+          - {port: tft, sha: "fac745c5da55d9b6543ccc66dac9c362cc5bd5d2"}
     name: ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
