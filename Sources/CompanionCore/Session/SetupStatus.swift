@@ -12,8 +12,9 @@ public actor ProviderActivity {
     private var lastHTTP: Int?
 
     public var summary: String {
-        var line = "\(requests) requests · \(hits) cache hits"
-        if unusable > 0 { line += " · \(unusable) unusable replies" }
+        var line = "\(requests) " + (requests == 1 ? "request" : "requests")
+        line += " · \(hits) cache " + (hits == 1 ? "hit" : "hits")
+        if unusable > 0 { line += " · \(unusable) unusable " + (unusable == 1 ? "reply" : "replies") }
         if failed, let lastHTTP { line += " · HTTP \(lastHTTP)" }
         return line
     }

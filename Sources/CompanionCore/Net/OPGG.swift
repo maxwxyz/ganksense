@@ -75,7 +75,7 @@ public actor OPGGClient: BaseBuildSource {
     /// A fixed champion query bypasses the file cache and checks that item IDs are usable.
     public func testConnection() async -> Bool {
         guard let text = await fetchText(tool: "lol_get_champion_analysis", arguments: [
-            "champion": "Jinx", "position": "adc", "game_mode": "ranked", "desired_output_fields": Self.desiredFields
+            "champion": Self.opggName("Jinx"), "position": "adc", "game_mode": "ranked", "desired_output_fields": Self.desiredFields
         ]) else { return false }
         guard let parsed = try? OPGGParser.parse(text), Self.build(from: parsed.root, headers: parsed.headers) != nil else {
             await ProviderActivity.shared.invalid()
@@ -303,6 +303,10 @@ public actor OPGGClient: BaseBuildSource {
             if obj["error"] != nil { return nil }
             guard let result = obj["result"] as? [String: Any] else { continue }
             if result["isError"] as? Bool == true { return nil }
+            if let body = result["structuredContent"] as? [String: Any], body["data"] != nil,
+               let json = try? JSONSerialization.data(withJSONObject: body) {
+                return String(data: json, encoding: .utf8)
+            }
             guard let content = result["content"] as? [[String: Any]] else { return nil }
             return content.lazy.compactMap { $0["text"] as? String }.first
         }

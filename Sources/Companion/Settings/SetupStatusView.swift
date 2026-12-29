@@ -69,7 +69,7 @@ struct SetupStatusView: View {
                 }
                 else if failed { Text("Request failed · " + coordinator.buildStatus) }
                 else if let lastAnswer { Text("Last reply \(lastAnswer, style: .relative) ago") }
-                else { Text("No network reply yet") }
+                else { Text(coordinator.buildStatus) }
             }
             if coordinator.settings.useOPGG {
                 RowDivider()

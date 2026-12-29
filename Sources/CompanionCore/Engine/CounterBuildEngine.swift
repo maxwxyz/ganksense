@@ -92,6 +92,12 @@ public struct CounterBuildEngine: Sendable {
 
     public func suggest(snapshot: LiveGameSnapshot, base: BaseBuild?, previous: BuildSuggestion?,
                         queue: [Int] = []) -> BuildSuggestion? {
+        var choices = [ItemRef]()
+        return suggest(snapshot: snapshot, base: base, previous: previous, queue: queue, choices: &choices)
+    }
+
+    func suggest(snapshot: LiveGameSnapshot, base: BaseBuild?, previous: BuildSuggestion?,
+                 queue: [Int], choices: inout [ItemRef]) -> BuildSuggestion? {
         guard let ctx = context(snapshot: snapshot, base: base) else { return nil }
         // the loading screen already serves players with a game clock at 0: nothing to buy yet.
         guard ctx.gameTime > 0 else { return nil }
@@ -100,10 +106,13 @@ public struct CounterBuildEngine: Sendable {
         guard let top = list.first else {
             // A short online build can run out before all six slots are finished.
             // Re-rank legal template choices once, keeping the same inventory and conflict checks.
-            if base?.source == .opgg { return suggest(snapshot: snapshot, base: nil, previous: previous) }
+            if base?.source == .opgg {
+                return suggest(snapshot: snapshot, base: nil, previous: previous, queue: queue, choices: &choices)
+            }
             return nil
         }
 
+        choices = list.map { ItemRef($0.item) }
         var chosen = top
         if let previous, previous.next.id != top.item.id,
            let kept = list.first(where: { $0.item.id == previous.next.id }) {

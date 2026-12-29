@@ -315,13 +315,15 @@ final class OverlayController {
         let gold = (moment == .tab || moment == .dead) && full
         let pinGoal = moment == .alive && settings.pinGoal && state.content.goal != nil
         let pinPace = moment == .alive && settings.pinPace && state.content.pace != nil
-        if full || pinGoal || pinPace || !alertTimers.isEmpty || state.content.timers.contains(where: \.pickup) {
+        let pinTips = moment == .alive && settings.pinTips && state.content.tip != nil
+        if full || pinGoal || pinPace || pinTips || !alertTimers.isEmpty || state.content.timers.contains(where: \.pickup) {
             collapseTask?.cancel(); collapseTask = nil
             var transaction = Transaction()
             transaction.disablesAnimations = !state.active
             withTransaction(transaction) {
                 set(\.pinGoal, pinGoal)
                 set(\.pinPace, pinPace)
+                set(\.pinTips, pinTips)
                 set(\.full, full)
                 set(\.showGold, gold)
                 set(\.alerts, alertTimers)
@@ -346,6 +348,7 @@ final class OverlayController {
             set(\.full, false); set(\.showGold, false); set(\.alerts, [:])
             set(\.pinGoal, false)
             set(\.pinPace, false)
+            set(\.pinTips, false)
             set(\.rails, OverlayRails())
         }
     }

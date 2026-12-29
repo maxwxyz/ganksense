@@ -10,6 +10,7 @@ struct DraftControls: View {
             HStack {
                 Text(model.draftSource).foregroundStyle(LeagueTheme.gold)
                 Spacer()
+                if c.settings.useOPGG { Button("Retry OP.GG") { c.retryBuild() } }
                 Button("Settings") { model.openSettings?() }
             }
             if let note = c.draftReminder { Text(verbatim: note) }
@@ -131,6 +132,8 @@ struct MatchDashboard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Purchase queue").leagueLabel(color: LeagueTheme.gold, size: 12)
+                Text(c.buildStatus).font(.caption)
+                if c.settings.useOPGG { Button("Retry OP.GG") { c.retryBuild() } }
                 Spacer()
                 Menu("Add item") {
                     ForEach(c.itemOptions, id: \.id) { item in

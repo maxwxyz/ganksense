@@ -100,7 +100,7 @@ extension OPGGClient: ChampSelectAdviceSource {
     ]
 
     /// maps the champion analysis tree by header field name (the field order differs per class).
-    /// nil when it carries neither a valid rune page nor any counter.
+    /// Keep spells and skills even if no valid rune page or counter was returned.
     static func advice(from root: OPGGValue, headers: [String: [String]]) -> ChampionAdvice? {
         guard let rootRecord = Record(root, headers),
               let data = rootRecord["data"].flatMap({ Record($0, headers) }) else { return nil }
@@ -155,7 +155,7 @@ extension OPGGClient: ChampSelectAdviceSource {
             counters = Array(counters.prefix(maxCounters))
         }
 
-        guard runes != nil || !counters.isEmpty else { return nil }
+        guard runes != nil || !counters.isEmpty || !skills.isEmpty || !spells.isEmpty else { return nil }
         var advice = ChampionAdvice(runes: runes, spellNames: spells, skillMax: skills, counters: counters)
         advice.spellIDs = spellIDs
         return advice

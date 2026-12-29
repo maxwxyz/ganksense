@@ -415,6 +415,11 @@ private struct OverlaySettings: View {
                 SettingSwitch(isOn: model.setting(\.pinPace))
             }
             RowDivider()
+            SettingRow(title: "Keep coaching tips visible",
+                       hint: "One contextual tip during play. With this off, use Tab or the death view in Standard or Everything.") {
+                SettingSwitch(isOn: model.setting(\.pinTips))
+            }
+            RowDivider()
             SettingRow(title: "Show enemy jungler line",
                        hint: "From the kill feed and objectives only, never positions.") {
                 SettingSwitch(isOn: model.setting(\.showJunglerLine))
