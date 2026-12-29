@@ -66,6 +66,7 @@ final class ScoutCardController {
     private func observe() {
         let c = model.coordinator
         let (board, loadingRanks, visible, scale) = withObservationTracking {
+            _ = c.loadingPlan
             let loading = !c.gameClockRunning && (c.snapshot?.gameData?.gameTime ?? 0) <= 0
             let inGame = c.phase == .inGame || c.phase == .client(.inProgress)
             return (c.scout.board, c.scout.loadingRanks, inGame && loading && c.settings.overlayEnabled,
@@ -78,7 +79,7 @@ final class ScoutCardController {
         let card = ScoutCard(board: board, loadingRanks: loadingRanks,
                              iconURL: { [model] in model.championIconURL(key: $0) },
                              championName: { [model] in model.coordinator.championCatalog?.champion(key: $0)?.name },
-                             scale: k)
+                             scale: k, plan: c.loadingPlan)
         host.rootView = card
         cardSize = NSHostingView(rootView: card).fittingSize
         cardScale = k
@@ -135,15 +136,16 @@ struct ScoutCard: View {
     let iconURL: (Int) -> URL?
     let championName: (Int) -> String?
     let scale: CGFloat
+    var plan: String? = nil
 
     var body: some View {
         let k = scale
-        HStack(alignment: .top, spacing: 18 * k) {
-            ForEach(Array((board?.teams ?? []).enumerated()), id: \.element.id) { index, team in
-                if index > 0 {
-                    Rectangle().fill(LeagueTheme.bronze.opacity(0.5)).frame(width: 1)
-                }
-                TeamColumn(team: team, enemy: index > 0, loadingRanks: loadingRanks, iconURL: iconURL, championName: championName, k: k)
+        VStack(alignment: .leading, spacing: 8 * k) {
+            teams
+            if let plan {
+                Text("Your plan · \(plan)")
+                    .font(LeagueTheme.body(11 * k, .medium)).foregroundStyle(LeagueTheme.text)
+                    .lineLimit(1).frame(maxWidth: 610 * k, alignment: .leading)
             }
         }
         .fixedSize()
@@ -151,6 +153,18 @@ struct ScoutCard: View {
         .padding(.vertical, 12 * k)
         .leaguePanel(scale: k)
         .padding(8 * k)
+    }
+
+    private var teams: some View {
+        let k = scale
+        return HStack(alignment: .top, spacing: 18 * k) {
+            ForEach(Array((board?.teams ?? []).enumerated()), id: \.element.id) { index, team in
+                if index > 0 {
+                    Rectangle().fill(LeagueTheme.bronze.opacity(0.5)).frame(width: 1)
+                }
+                TeamColumn(team: team, enemy: index > 0, loadingRanks: loadingRanks, iconURL: iconURL, championName: championName, k: k)
+            }
+        }
     }
 }
 

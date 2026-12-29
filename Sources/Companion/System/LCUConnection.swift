@@ -7,7 +7,7 @@ import CompanionCore
 /// coordinator calls makeclient on the main actor every client tick while it has no client, so handing it
 /// this one shared actor keeps that call allocation-free; the expensive part (credential discovery, which
 /// runs /bin/ps) runs here, at most once per discovery interval.
-actor LCUConnection: ClientSource, ClientEvents, RunePageWriter, ScoutSource, MatchmakingSource {
+actor LCUConnection: ClientSource, ClientEvents, LobbySource, CurrentRunesSource, RunePageWriter, ScoutSource, MatchmakingSource {
     struct NotConnected: Error {}
 
     static let discoveryInterval: Duration = .seconds(4)
@@ -34,6 +34,26 @@ actor LCUConnection: ClientSource, ClientEvents, RunePageWriter, ScoutSource, Ma
 
     func recentMatches(count: Int) async throws -> [MatchSummary] {
         try await forward { try await $0.recentMatches(count: count) }
+    }
+
+    func currentRunes() async -> CurrentRunes? {
+        guard let c = try? await connected() else { return nil }
+        return await c.currentRunes()
+    }
+
+    func swiftplayPicks() async -> [LobbyPick] {
+        guard let c = try? await connected() else { return [] }
+        return await c.swiftplayPicks()
+    }
+
+    func prepareLobbyRunes(_ page: RunePage, for pick: LobbyPick) async -> RuneApplyOutcome {
+        guard let c = try? await connected() else { return .failed }
+        return await c.prepareLobbyRunes(page, for: pick)
+    }
+
+    func applyLoadout(_ request: Loadout) async -> LoadoutResult? {
+        guard let c = try? await connected() else { return nil }
+        return await c.applyLoadout(request)
     }
 
     func applyRunePage(_ page: RunePage) async -> RuneApplyOutcome {
@@ -112,6 +132,16 @@ final class CurrentPatchOPGG: BaseBuildSource, ChampSelectAdviceSource, Champion
     func augments(championKey: Int) async -> [AramAugment] {
         let p = await patch() ?? "unknown"
         return await OPGGClient(cacheDir: cacheDir, patch: p).augments(championKey: championKey)
+    }
+
+    func aramAdvice(championID: String) async -> ChampionAdvice? {
+        let p = await patch() ?? "unknown"
+        return await OPGGClient(cacheDir: cacheDir, patch: p).aramAdvice(championID: championID)
+    }
+
+    func popularRole(championID: String) async -> Role? {
+        let p = await patch() ?? "unknown"
+        return await OPGGClient(cacheDir: cacheDir, patch: p).popularRole(championID: championID)
     }
 
     func advice(championID: String, role: Role) async -> ChampionAdvice? {

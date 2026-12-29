@@ -33,6 +33,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var showGoldLead = true
     public var setupComplete = true
     public var useOPGG: Bool
+    public var flashSlot = FlashSlot.keep
     public var bannerStyle: BannerStyle = .auto
     /// accept the ready check as soon as it opens.
     public var autoAccept = false
@@ -99,6 +100,7 @@ public struct Settings: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case overlayPreset, riftOrder, aramOrder
+        case flashSlot
         case goal, goalTargets, goalMinutes, tilt, overlayEnabled, overlayCorner, overlayScale, useOPGG
         case launchAtLogin, fullscreenTipShown, showJunglerLine, showWhileHoldingTab, showGoldLead, bannerStyle
         case setupComplete
@@ -126,6 +128,7 @@ public struct Settings: Codable, Sendable, Equatable {
         showJunglerLine = (try? c.decodeIfPresent(Bool.self, forKey: .showJunglerLine)) ?? d.showJunglerLine
         showWhileHoldingTab = (try? c.decodeIfPresent(Bool.self, forKey: .showWhileHoldingTab)) ?? d.showWhileHoldingTab
         showGoldLead = (try? c.decodeIfPresent(Bool.self, forKey: .showGoldLead)) ?? d.showGoldLead
+        flashSlot = (try? c.decodeIfPresent(FlashSlot.self, forKey: .flashSlot)) ?? .keep
         bannerStyle = (try? c.decodeIfPresent(BannerStyle.self, forKey: .bannerStyle)) ?? d.bannerStyle
         autoAccept = (try? c.decodeIfPresent(Bool.self, forKey: .autoAccept)) ?? d.autoAccept
         notifyMatchFound = (try? c.decodeIfPresent(Bool.self, forKey: .notifyMatchFound)) ?? d.notifyMatchFound
