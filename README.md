@@ -1,4 +1,6 @@
-# ganksense
+# GankSense Fork
+
+[Download for Mac](https://github.com/maxwxyz/ganksense/releases) · [Install or update](#install-or-update-ganksense-fork) · [Uninstall](#uninstall)
 
 A small macOS menu bar app for League of Legends. It helps from queue to post-game: it scouts the lobby, suggests runes and builds in champ select, shows a quiet overlay during the game and explains your deaths afterwards.
 
@@ -69,21 +71,47 @@ Builds come from OP.GG when "Use OP.GG builds" is on (Settings > General). With 
 - macOS 26 or later, Apple Silicon
 - League of Legends in any window mode (Full Screen, Borderless or Windowed)
 
-## Install the fork preview
+## Install or update GankSense Fork
 
-Go to [macOS packages on the preview branch](https://github.com/maxwxyz/ganksense/actions/workflows/distribution.yml?query=branch%3Aintegration%2Fganksense-preview). Sign in to GitHub and download **ganksense-macos-arm64** from a successful run. Extract the archive, check both SHA-256 files as described below, then open the DMG and drag ganksense into Applications. Save your existing data before testing. This preview uses the same app name and data folder as upstream.
+This fork is for **Apple Silicon and macOS 26 or newer**. For a graphical install, open [the fork’s releases](https://github.com/maxwxyz/ganksense/releases), download **ganksense.dmg** and drag **GankSense Fork.app** into Applications. For an update, quit the app and replace the old copy. The app is ad hoc signed and has not been notarized by Apple. Gatekeeper may block opening it.
 
-This build has an ad hoc signature and lacks Apple notarization. Gatekeeper may block it. For local builds follow the [build instructions](#building-and-downloading-macos-packages). The installer on ganksense.app downloads upstream's release.
+### Install or update in Terminal
 
-Open **Settings → Status** on the first launch to choose whether to enable OP.GG. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md). To stop checking upstream for updates, turn off **Check for updates** under **Settings → General**.
+Review [install.sh](scripts/install.sh) before running it. Run the same command for a new installation or an update.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/install.sh | bash
+```
+
+The installer checks the latest public release on **maxwxyz/ganksense**, including prereleases. It verifies the ZIP checksum, app identity and signature before replacing an existing copy. Updates keep your data. The app offers a daily update check in **Settings → General**. It never installs updates automatically.
+
+Choose whether to use OP.GG in **Settings → Status**. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md).
+
+### Uninstall
+
+Review [uninstall.sh](scripts/uninstall.sh). To remove just the app and keep settings and history for a later reinstall, run
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/uninstall.sh | bash
+```
+
+For a **clean uninstall**, the following command also permanently deletes this fork’s settings, game history, private notes, backups, caches and saved window state for the current Mac user.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/uninstall.sh | bash -s -- --purge
+```
+
+Use the uninstaller before moving the app to Trash so it can unregister its login item and clear its notifications. It checks both Applications folders. For a custom location, set `GANKSENSE_DIR` to the absolute path of the folder containing the app. No administrator password is requested.
+
+Starting with **v0.2.1-preview.2**, this fork uses its own app bundle and data folders. The uninstaller leaves upstream and the older shared preview untouched. It also leaves downloaded installers, macOS-managed logs and permission records, and any rune pages, spells or item sets you applied inside League. Review those changes in the League client.
 
 ## Privacy
 
 ganksense only uses Riot's official local APIs and public static data. It does not read game memory, does not press keys or move the mouse, and has no accounts and no telemetry.
 
-- **Local data** in `~/Library/Application Support/ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
+- **Local data** in `~/Library/Application Support/io.github.maxwxyz.ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
 - **Riot:** public item and champion data from `ddragon.leagueoflegends.com`.
-- **ganksense.app:** once a day the app downloads `version.json` to see if a newer version is out. The request contains no data about you or your games, though like any web request it shows your IP address. You can turn it off with "Check for updates" in Settings > General.
+- **GitHub** provides the latest public release information once a day. The request contains no data about you or your games, though like any web request it shows your IP address. You can turn it off with "Check for updates" in Settings > General.
 - **OP.GG** (only with "Use OP.GG builds" on): your champion, role and game mode for builds; the lane opponent for matchup tips; the ARAM augment list. When you open a player's row on the scout card, that player's Riot ID and region are sent once to load their champion pool. Nothing from OP.GG is cached under a player's name.
 - **League client:** the app reads your lobby, champ select and match history from the local client. It writes to the client only to accept a match (if auto-accept is on) and to apply a rune page, spells and an item set on click. Item sets are saved as a collection. The app preserves other sets, checks for concurrent edits and verifies the result. A custom set named ganksense blocks import.
 - **Your control** in Settings → General → Privacy lets you open the data folder or delete game history, notes and caches. Deleting history keeps settings.
@@ -108,9 +136,9 @@ They are not notarized. Gatekeeper may block opening a browser download.
 In GitHub Actions, open a successful **macOS packages** run and download
 **ganksense-macos-arm64** under Artifacts. Extract it and run
 `shasum -a 256 -c ganksense.dmg.sha256 ganksense.zip.sha256` in the extracted directory.
-Only tagged builds have a release URL embedded in the installer.
+Only tagged builds pin an exact release URL in the installer. Use the main branch installer for updates.
 
 Push a tag matching the version in `Resources/Info.plist` (for example `v0.2.1` or
-`v0.2.1-preview.1`) to stage a draft GitHub release after the macOS tests and packaging
+`v0.2.1-preview.2`) to stage a draft GitHub release after the macOS tests and packaging
 succeed. Check the files before publishing. Branch, manual and pull request builds only
 upload artifacts. This workflow does not update the website or its version feed.

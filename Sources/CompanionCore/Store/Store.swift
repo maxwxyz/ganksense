@@ -42,7 +42,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var autoAccept = false
     /// a notification when a match is found while the client is not in front.
     public var notifyMatchFound = true
-    /// ask ganksense.app once a day whether a newer version exists.
+    /// ask GitHub once a day whether a newer version exists.
     public var checkForUpdates = true
     public var launchAtLogin: Bool
     public var fullscreenTipShown: Bool
@@ -201,7 +201,7 @@ public actor Store {
 
     /// ~/library/application support/<app name>/
     public static var defaultDirectory: URL {
-        applicationSupport.appendingPathComponent(AppInfo.name, isDirectory: true)
+        applicationSupport.appendingPathComponent(AppInfo.bundleID, isDirectory: true)
     }
 
     private static var applicationSupport: URL {

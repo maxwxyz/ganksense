@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# builds dist/ganksense.app: swift build, app bundle layout, liquid glass icon, ad-hoc signature.
+# builds the fork app in dist/: swift build, app bundle layout, liquid glass icon, ad-hoc signature.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/style.sh
 . scripts/lib/style.sh
 
 CFG="${1:-debug}"
-APP=dist/ganksense.app
+APP="dist/GankSense Fork.app"
 [ -n "${GANKSENSE_NESTED:-}" ] || header "bundle" "$CFG"
 
 build=(swift build -c "$CFG")
@@ -18,6 +18,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/ganksense" "$APP/Contents/MacOS/ganksense"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+if [[ "${GITHUB_REF_TYPE:-}" == tag && "${GITHUB_REF_NAME:-}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-preview\.[0-9]+)?$ ]]; then
+  /usr/libexec/PlistBuddy -c "Add :GankSenseReleaseVersion string ${GITHUB_REF_NAME#v}" "$APP/Contents/Info.plist"
+fi
 for b in "$BIN_DIR"/*.bundle; do
   [ -e "$b" ] && cp -R "$b" "$APP/Contents/Resources/"
 done

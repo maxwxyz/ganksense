@@ -14,7 +14,7 @@ actor ItemIconCache {
     init() {
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        root = caches.appendingPathComponent(AppInfo.name, isDirectory: true).appendingPathComponent("icons", isDirectory: true)
+        root = caches.appendingPathComponent(AppInfo.bundleID, isDirectory: true).appendingPathComponent("icons", isDirectory: true)
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 10
         session = URLSession(configuration: config)

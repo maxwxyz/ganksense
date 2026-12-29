@@ -2,14 +2,14 @@
 # Run after package.sh so the disk image and zip contain the same app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app=dist/ganksense.app
+app="dist/GankSense Fork.app"
 codesign --verify --deep --strict "$app"
 lipo "$app/Contents/MacOS/ganksense" -verify_arch arm64
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-ditto "$app" "$stage/ganksense.app"
+ditto "$app" "$stage/GankSense Fork.app"
 ln -s /Applications "$stage/Applications"
-hdiutil create -ov -format UDZO -fs HFS+ -volname ganksense -srcfolder "$stage" dist/ganksense.dmg
+hdiutil create -ov -format UDZO -fs HFS+ -volname "GankSense Fork" -srcfolder "$stage" dist/ganksense.dmg
 hdiutil verify dist/ganksense.dmg
 cd dist
 shasum -a 256 ganksense.dmg > ganksense.dmg.sha256

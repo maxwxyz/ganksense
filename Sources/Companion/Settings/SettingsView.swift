@@ -306,7 +306,7 @@ private struct GeneralSettings: View {
 
     private var privacy: some View {
         SettingsSection(header: "Privacy") {
-            Text("Your Mac stores settings, notes and game history, including goals, scores, rank, CS and gold, lane differences, deaths and locations, teams, spells and game events. These stay on this Mac. Downloads include Riot data, optional OP.GG builds and the optional ganksense.app update check.")
+            Text("Your Mac stores settings, notes and game history, including goals, scores, rank, CS and gold, lane differences, deaths and locations, teams, spells and game events. These stay on this Mac. Downloads include Riot data, optional OP.GG builds and the optional GitHub release check.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -316,7 +316,7 @@ private struct GeneralSettings: View {
             SettingRow(title: "Privacy policy") {
                 Link(destination: Self.privacyURL) {
                     HStack(spacing: 4) {
-                        Text("ganksense.app/privacy")
+                        Text("Privacy on GitHub")
                         Image(systemName: "arrow.up.right").imageScale(.small)
                     }
                 }
@@ -352,9 +352,9 @@ private struct GeneralSettings: View {
         }
     }
 
-    private static let privacyURL = URL(string: "https://ganksense.app/privacy") ?? URL(filePath: "/")
+    private static let privacyURL = URL(string: "https://github.com/maxwxyz/ganksense#privacy") ?? URL(filePath: "/")
     private static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev"
+        AppModel.appVersion ?? "dev"
     }
 }
 

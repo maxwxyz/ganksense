@@ -36,14 +36,15 @@ final class AppModel {
     }
     private(set) var runeApply: RuneApplyStatus?
 
-    /// a newer version listed on ganksense.app; nil when up to date, unchecked or switched off.
+    /// a newer version listed on the fork’s GitHub Releases page; nil when up to date, unchecked or switched off.
     private(set) var availableUpdate: String?
     @ObservationIgnored private var updateTask: Task<Void, Never>?
     private static let notifiedUpdateKey = "notifiedUpdateVersion"
 
     /// nil outside an app bundle, where there is nothing to compare against.
     static var appVersion: String? {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        (Bundle.main.object(forInfoDictionaryKey: "GankSenseReleaseVersion") as? String)
+            ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
     }
 
     /// debug (--update-preview): shows the update notice without asking the site.
@@ -210,7 +211,7 @@ final class AppModel {
 
     init(arguments: [String] = ProcessInfo.processInfo.arguments) {
         let caches = (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory).appendingPathComponent(AppInfo.name, isDirectory: true)
+            ?? FileManager.default.temporaryDirectory).appendingPathComponent(AppInfo.bundleID, isDirectory: true)
         dataDragon = DataDragon(cacheDir: caches.appendingPathComponent("ddragon", isDirectory: true))
         isDemo = arguments.contains("--demo")
         availableUpdate = Self.previewUpdate(arguments)
@@ -219,7 +220,7 @@ final class AppModel {
         if isDemo {
             // throwaway store: the demo game is recorded like a real one. stores left by killed demo runs go too.
             let tmp = FileManager.default.temporaryDirectory
-            let prefix = "\(AppInfo.name)-demo-"
+            let prefix = "\(AppInfo.bundleID)-demo-"
             for old in (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? [] where old.hasPrefix(prefix) {
                 try? FileManager.default.removeItem(at: tmp.appendingPathComponent(old))
             }
@@ -257,7 +258,7 @@ final class AppModel {
     /// no watcher, no notifications; stop() removes directory (its throwaway store).
     init(previewCoordinator: Coordinator, directory: URL) {
         let caches = (FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
-            ?? FileManager.default.temporaryDirectory).appendingPathComponent(AppInfo.name, isDirectory: true)
+            ?? FileManager.default.temporaryDirectory).appendingPathComponent(AppInfo.bundleID, isDirectory: true)
         dataDragon = DataDragon(cacheDir: caches.appendingPathComponent("ddragon", isDirectory: true))
         isDemo = false
         availableUpdate = Self.previewUpdate(ProcessInfo.processInfo.arguments)
@@ -338,7 +339,7 @@ final class AppModel {
         await coordinator.flushPersistence()
         let fm = FileManager.default
         guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent(AppInfo.name, isDirectory: true) else { return false }
+            .appendingPathComponent(AppInfo.bundleID, isDirectory: true) else { return false }
         do {
             try fm.removeItem(at: caches)
         } catch CocoaError.fileNoSuchFile {

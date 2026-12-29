@@ -9,3 +9,16 @@ import Testing
     #expect(!UpdateCheck.isNewer("9.9.9-beta", than: "0.2.0"))
     #expect(!UpdateCheck.isNewer("9.9.9", than: "dev"))
 }
+
+@Test func forkUpdateChannelSupportsPublicPreviewsAndStableBuilds() {
+    let feed = #"[{"tag_name":"v0.2.1-preview.10","draft":false,"assets":[{"name":"ganksense.zip"},{"name":"ganksense.zip.sha256"}]}]"#
+    #expect(UpdateCheck.version(in: .init(feed.utf8)) == "0.2.1-preview.10")
+    #expect(UpdateCheck.version(in: .init(#"[{"tag_name":"v0.2.2","draft":false,"assets":[]}]"#.utf8)) == nil)
+    #expect(UpdateCheck.version(in: .init(#"[{"tag_name":"v0.2.1","draft":true,"assets":[{"name":"ganksense.zip"},{"name":"ganksense.zip.sha256"}]}]"#.utf8)) == nil)
+    #expect(UpdateCheck.isNewer("0.2.1-preview.10", than: "0.2.1-preview.9"))
+    #expect(UpdateCheck.isNewer("0.2.1", than: "0.2.1-preview.10"))
+    #expect(!UpdateCheck.isNewer("0.2.1-preview.2", than: "0.2.1"))
+    #expect(!UpdateCheck.isNewer("0.2.1-preview.2", than: "0.2.1-preview.2"))
+    #expect(!UpdateCheck.isNewer("1.0.0-preview.bad", than: "0.2.1"))
+    #expect(UpdateCheck.command.contains("maxwxyz/ganksense/main/scripts/install.sh"))
+}

@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UserNotifications
 import CompanionCore
 
 ///
@@ -26,6 +27,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var historyWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if ProcessInfo.processInfo.arguments.contains("--prepare-uninstall") {
+            do {
+                try LoginItem.unregisterForRemoval()
+                let notifications = UNUserNotificationCenter.current()
+                notifications.removeAllPendingNotificationRequests()
+                notifications.removeAllDeliveredNotifications()
+                exit(EXIT_SUCCESS)
+            } catch {
+                exit(EXIT_FAILURE)
+            }
+        }
         if MenuBarIconSheet.renderIfRequested(ProcessInfo.processInfo.arguments) { NSApp.terminate(nil); return }
         NSApp.setActivationPolicy(.accessory)
         model.start()

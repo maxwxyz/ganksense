@@ -30,7 +30,7 @@ final class PopoverPreview {
 
     func show(_ mode: Mode) async {
         let tmp = FileManager.default.temporaryDirectory
-        let prefix = "\(AppInfo.name)-popover-preview-"
+        let prefix = "\(AppInfo.bundleID)-popover-preview-"
         for old in (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? [] where old.hasPrefix(prefix) {
             try? FileManager.default.removeItem(at: tmp.appendingPathComponent(old))
         }

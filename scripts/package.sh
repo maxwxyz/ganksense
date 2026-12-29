@@ -11,11 +11,11 @@ cd "$(dirname "$0")/.."
 header "package" "release · $(uname -m)"
 
 GANKSENSE_NESTED=1 scripts/bundle.sh release
-VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' dist/ganksense.app/Contents/Info.plist)"
+VERSION="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "dist/GankSense Fork.app/Contents/Info.plist")"
 
 rm -f dist/ganksense.zip dist/ganksense.zip.sha256
 # ditto keeps symlinks, permissions and the signature intact (plain zip can break the signature).
-run "Zipping" ditto -c -k --sequesterRsrc --keepParent dist/ganksense.app dist/ganksense.zip
+run "Zipping" ditto -c -k --sequesterRsrc --keepParent "dist/GankSense Fork.app" dist/ganksense.zip
 (cd dist && shasum -a 256 ganksense.zip > ganksense.zip.sha256)
 SHA="$(cut -d' ' -f1 dist/ganksense.zip.sha256)"
 done_line "Checksum" "sha256 ${SHA:0:12}…"
@@ -26,8 +26,9 @@ sed -e "s|^RELEASE_URL=\"\"|RELEASE_URL=\"$URL\"|" -e "s|^RELEASE_SHA256=\"\"|RE
 cp scripts/uninstall.sh dist/uninstall.sh
 chmod +x dist/install.sh dist/uninstall.sh
 done_line "Writing install.sh and uninstall.sh" "${URL:-no release url}"
+if [[ "${GITHUB_REF_TYPE:-}" == tag ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
 printf '{"version":"%s"}\n' "$VERSION" > dist/version.json
-[ -n "$URL" ] || warn_line "GANKSENSE_RELEASE_URL not set: dist/install.sh only works with GANKSENSE_URL or GANKSENSE_ZIP."
+[ -n "$URL" ] || warn_line "GANKSENSE_RELEASE_URL not set: dist/install.sh will use the most recent published GitHub release."
 
 printf '\n  %sganksense%s %s%s%s packaged\n\n' "$BOLD$PALE" "$RESET" "$GOLD" "$VERSION" "$RESET"
 row() { printf '    %s%-26s%s %s%s%s\n' "$PALE" "$1" "$RESET" "$MUTED" "$2" "$RESET"; }
