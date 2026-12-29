@@ -1,0 +1,70 @@
+name: Preview 9 upstream branch checks
+on:
+  push:
+    branches: [ci/preview9-ports]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {port: builds, sha: "ed47b54cb7e8760222197dae53cc5e51beb98703"}
+          - {port: client, sha: "0515e38eb2a005122519c91c2ea1ecbfc06f8f29"}
+          - {port: hud, sha: "8d7de5a007f6433ca6e5db2a63b0021c2ae562c3"}
+          - {port: layout, sha: "efc219362237242a46e2ed7b57dd786cd08e33a2"}
+          - {port: tft, sha: "772b532b65062421c13c390de29698ea476b7297"}
+    name: ${{ matrix.port }}
+    runs-on: macos-26-intel
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - run: swift build
+      - run: ./scripts/test.sh
+  schema:
+    name: Check public TFT feed contracts
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 4
+    steps:
+      - name: Inspect public set and deck formats without player input
+        run: |
+          python3 - <<'PY'
+          import json, urllib.request
+          def fetch(url, body=None, limit=1_000_000):
+              headers = {"Accept":"application/json, text/event-stream"}
+              if body:
+                  headers["Content-Type"]="application/json"
+              req=urllib.request.Request(url, data=body,headers=headers)
+              with urllib.request.urlopen(req,timeout=30) as f:
+                  raw=f.read(limit+1)
+                  assert len(raw)<=limit
+                  return raw
+          catalog=json.loads(fetch("https://raw.communitydragon.org/latest/cdragon/tft/en_us.json",limit=40_000_000))
+          current=max(int(row["number"]) for row in catalog["setData"])
+          selected=next(row for row in catalog["setData"] if row["mutator"]=="TFTSet"+str(current))
+          units={row["apiName"] for row in selected["champions"]}
+          names=set(selected["items"])
+          print("Set",current,len(units),"units",len(names),"items")
+          for row in catalog["items"]:
+              if row.get("apiName") in names and row.get("icon") and row.get("composition"):
+                  print("Sample",json.dumps({k:row.get(k) for k in ["apiName","name","icon","composition"]})[:500])
+                  break
+          def probe(tool,args):
+              body=json.dumps({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":tool,"arguments":args}}).encode()
+              raw=fetch("https://mcp-api.op.gg/mcp",body)
+              if raw.lstrip().startswith(b"event:") or raw.lstrip().startswith(b"data:"):
+                  raw=next(line[5:] for line in raw.splitlines() if line.startswith(b"data:"))
+              res=json.loads(raw)["result"]
+              assert not res.get("isError")
+              value=res.get("structuredContent") or res["content"][0]["text"]
+              print(tool, len(raw), "public schema",json.dumps(value)[:1750])
+          probe("tft_list_meta_decks",{"lang":"en_US"})
+          if "DA_19_Ahri" in units: probe("tft_get_champion_item_build",{"champion_id":"DA_19_Ahri"})
+          if "DA_InfinityEdge" in names: probe("tft_list_champions_for_item",{"item_id":"DA_InfinityEdge"})
+          PY
