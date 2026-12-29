@@ -112,7 +112,7 @@ jobs:
                               guard let blue = state.buffBounds[.blue], let timer = state.bounds[.timers],
                                     timer.contains(CGPoint(x: blue.midX, y: blue.midY)),
                                     let insight = state.bounds[.insights] else { fatalError("Missing timer hit areas") }
-                              func tap(_ r: CGRect, _ card: OverlayModule) {
+                              @MainActor func tap(_ r: CGRect, _ card: OverlayModule) {
                                   let w = state.rails.main.cards.contains(card) ? panel : otherPanel
                                   let pos = CGPoint(x: w.frame.minX + r.midX, y: w.frame.maxY - r.midY)
                                   handlePointer(pos, pressed: false)
