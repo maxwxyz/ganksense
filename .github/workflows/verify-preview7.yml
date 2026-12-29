@@ -1,13 +1,13 @@
-name: Exercise Preview 7 in the macOS replay
+name: Check game HUD stacking with the macOS replay
 on:
   push:
-    branches: [ci/preview7-demo]
+    branches: [ci/hud-recovery]
 permissions:
   contents: read
 jobs:
   demo:
     runs-on: macos-26-intel
-    timeout-minutes: 14
+    timeout-minutes: 22
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -99,8 +99,38 @@ jobs:
                               print("Verified return to in-lane mode after shop dismissal")
                               precondition(state.visibleCards.contains(.jungler) && state.content.jungler != nil)
                               print("Verified the persistent enemy jungle row without holding Tab")
+                              // Cover the live HUD with an opaque non-activating window. isVisible stays true.
+                              guard let display = panel.screen else { fatalError("Missing game screen") }
+                              let cover = NSPanel(contentRect: display.frame, styleMask: [.borderless, .nonactivatingPanel],
+                                                  backing: .buffered, defer: false)
+                              cover.backgroundColor = .black
+                              cover.isOpaque = true
+                              cover.hidesOnDeactivate = false
+                              cover.ignoresMouseEvents = true
+                              cover.level = panel.level
+                              cover.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+                              cover.animationBehavior = .none
+                              @MainActor func inFront(_ a: NSWindow, of b: NSWindow) -> Bool {
+                                  guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                      kCGNullWindowID) as? [[String: Any]] else { return false }
+                                  let ids = windows.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue }
+                                  guard let x = ids.firstIndex(of: a.windowNumber), let y = ids.firstIndex(of: b.windowNumber) else { return false }
+                                  return x < y
+                              }
+                              cover.orderFrontRegardless()
+                              cover.displayIfNeeded()
+                              try? await Task.sleep(for: .milliseconds(130))
+                              cover.orderFrontRegardless()
+                              guard panel.isVisible, otherPanel.isVisible, inFront(cover, of: panel), inFront(cover, of: otherPanel)
+                              else { fatalError("Cover failed to obscure both pinned HUD panels") }
+                              print("Verified that the opaque window covers both panels although AppKit marks them visible")
                               tab.onChange?(true)
+
                               try? await Task.sleep(for: .milliseconds(650))
+                              guard model.companionTabHeld, inFront(panel, of: cover), inFront(otherPanel, of: cover)
+                              else { fatalError("Companion switched but Tab left the HUD behind the covering window") }
+                              print("Verified Tab raises both pinned panels above an opaque game-sized window")
+                              cover.orderOut(nil)
                               guard model.companionTabHeld,
                                     let board = NSApp.windows.first(where: { $0.title == "GankSense" && $0.isVisible })?.contentView,
                                     let capture = board.bitmapImageRepForCachingDisplay(in: board.bounds)
@@ -138,7 +168,21 @@ jobs:
                               print("Verified 4:00 pickup on the previously idle Tab card")
                               coordinator.markBuff(.blue, .clear)
                               tap(insight, .insights)
+                              cover.orderFrontRegardless()
                               tab.onChange?(false)
+                              try? await Task.sleep(for: .milliseconds(160))
+                              guard inFront(panel, of: cover), inFront(otherPanel, of: cover)
+                              else { fatalError("Pinned cards stayed covered after Tab release") }
+                              print("Verified return to persistent cards above the game on releasing Tab")
+                              cover.orderOut(nil)
+                              panel.alphaValue = 0
+                              otherPanel.orderOut(nil)
+                              refreshActive()
+                              try? await Task.sleep(for: .milliseconds(180))
+                              guard panel.isVisible, otherPanel.isVisible, panel.alphaValue > 0.99, otherPanel.alphaValue > 0.99
+                              else { fatalError("Failed to recover a transparent panel and a missing panel") }
+                              print("Verified recovery of both edges after a visibility change")
+
                               precondition(!model.companionTabHeld)
                               print("Verified release of the companion scoreboard")
                               precondition(state.temporaryPin == .insights && state.visibleCards.contains(.insights))
