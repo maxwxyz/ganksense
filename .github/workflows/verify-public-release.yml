@@ -1,0 +1,76 @@
+name: Verify public release downloads
+on:
+  push:
+    branches: [ci/verify-preview8-public]
+permissions: {}
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm the anonymous release feed, README links and public downloads
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          raw="https://raw.githubusercontent.com/$repo/main"
+          curl -qfsSL --retry 2 "https://api.github.com/repos/$repo/releases?per_page=1" -o feed.json
+          tag="$(jq -er '.[0] | select(.draft == false) | .tag_name' feed.json)"
+          echo "Public installer selects $tag"
+          [[ "$tag" == v0.2.1-preview.8 ]]
+          for script in install.sh uninstall.sh; do
+            curl -qfsSL --retry 2 "$raw/scripts/$script" -o "source-$script"
+            bash -n "source-$script"
+          done
+          curl -qfsSL --retry 2 "$raw/README.md" -o readme
+          grep -F "$raw/scripts/install.sh | bash" readme
+          grep -F "$raw/scripts/uninstall.sh | bash -s -- --purge" readme
+          grep -F "REPO=\"$repo\"" source-install.sh
+          for name in ganksense.{zip,dmg} ganksense.{zip,dmg}.sha256 install.sh uninstall.sh version.json; do
+            url="https://github.com/$repo/releases/download/$tag/$name"
+            curl -qfsSL --retry 2 "$url" -o "$name"
+            expected="$(jq -er --arg name "$name" '.[0].assets[] | select(.name == $name) | .digest' feed.json)"
+            [[ "sha256:$(sha256sum "$name" | cut -d' ' -f1)" == "$expected" ]]
+            echo "Verified $name"
+          done
+          sha256sum -c ganksense.{zip,dmg}.sha256
+          cmp source-uninstall.sh uninstall.sh
+          grep -F "RELEASE_URL=\"https://github.com/$repo/releases/download/$tag/ganksense.zip\"" install.sh
+          grep -F "RELEASE_SHA256=\"$(cut -d' ' -f1 ganksense.zip.sha256)\"" install.sh
+          [[ "v$(jq -er .version version.json)" == "$tag" ]]
+  mac:
+    needs: public
+    runs-on: macos-26
+    timeout-minutes: 6
+    steps:
+      - name: Test the README installer and the pinned installer in a temporary home on Apple Silicon
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$(uname -m)" == arm64 ]]
+          root="$(mktemp -d)"
+          export HOME="$root/Home" GANKSENSE_NO_OPEN=1
+          export GANKSENSE_DIR="$HOME/Applications"
+          app="$GANKSENSE_DIR/ganksense.app"
+          dir="$HOME/Library/Application Support/ganksense"
+          mkdir -p "$dir" "$GANKSENSE_DIR"
+          printf '%s\n' sample > "$dir/check"
+          repo="$GITHUB_REPOSITORY"
+          tag=v0.2.1-preview.8
+          inspect() {
+            codesign --verify --deep --strict "$app"
+            plist="$app/Contents/Info.plist"
+            [[ "$(plutil -extract GankSenseReleaseVersion raw -o - "$plist")" == "${tag#v}" ]]
+            [[ "$(plutil -extract GankSenseReleaseRepository raw -o - "$plist")" == "$repo" ]]
+            [[ "$(cat "$dir/check")" == sample ]]
+          }
+          curl -qfsSL --retry 2 "https://raw.githubusercontent.com/$repo/main/scripts/install.sh" > normal.sh
+          echo "bf10018f70f67488f85bbde4ade120a4770329a2e53a1212e627ff8e27e393dc  normal.sh" | shasum -a 256 -c -
+          bash < normal.sh
+          inspect
+          echo "Verified the public installer on Apple Silicon"
+          curl -qfsSL --retry 2 "https://github.com/$repo/releases/download/$tag/install.sh" > pinned.sh
+          echo "995def83bea9a3c452ca15ca2d9c8567b96fed8a935d4460b5038f5d700f85e6  pinned.sh" | shasum -a 256 -c -
+          bash < pinned.sh
+          inspect
+          echo "Verified the release installer and retained user data on update"
