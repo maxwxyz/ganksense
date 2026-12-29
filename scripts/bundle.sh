@@ -18,6 +18,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/ganksense" "$APP/Contents/MacOS/ganksense"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+xcrun xcstringstool compile --output-directory "$APP/Contents/Resources" Resources/Localizable.xcstrings
 # A build from another repository must check that repository for updates.
 repository="${GITHUB_REPOSITORY:-$(sed -n 's/^REPO="\(.*\)"$/\1/p' scripts/install.sh)}"
 [[ "$repository" =~ ^[A-Za-z0-9_-]+/[A-Za-z0-9_-]+$ ]] || { echo "Invalid release repository" >&2; exit 1; }
