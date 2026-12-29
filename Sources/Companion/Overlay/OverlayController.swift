@@ -803,7 +803,7 @@ extension OverlayController {
                         .background(LeagueTheme.navyDeep).padding(18)
                         .frame(maxWidth:.infinity,alignment:.trailing)
                 }
-                // TFT check scenes join this matrix in the TFT package.
+                try renderTFTChecks(capture)
             }
         }
     }
