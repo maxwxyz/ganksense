@@ -25,13 +25,13 @@ quit_app() {
 }
 
 cleanup() {
+  if [ -n "$tmp" ]; then rm -rf -- "$tmp"; fi
   if [ -n "$stage" ] && [ -d "$stage" ]; then
     if [ -d "$stage/previous" ] && [ ! -e "$dest" ]; then
       mv "$stage/previous" "$dest" || { printf 'Recover previous app from %s\n' "$stage" >&2; return 1; }
     fi
     rm -rf -- "$stage"
   fi
-  if [ -n "$tmp" ]; then rm -rf -- "$tmp"; fi
 }
 
 main() {
