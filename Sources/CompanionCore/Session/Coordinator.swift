@@ -194,6 +194,7 @@ public final class Coordinator {
     @ObservationIgnored private let makeClient: () -> ClientSource?
     @ObservationIgnored private let live: LiveGameSource
     @ObservationIgnored private let buildSource: BaseBuildSource?
+    public let providerActivity: ProviderActivity
     @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     /// wall clock for records and the tilt guard (tests may replace it).
     @ObservationIgnored var now: () -> Date = { Date() }
@@ -244,12 +245,13 @@ public final class Coordinator {
 
     public init(store: Store, dataDragon: DataDragon?, makeClient: @escaping () -> ClientSource?,
                 live: LiveGameSource, buildSource: BaseBuildSource?,
-                clock: any Clock<Duration> = ContinuousClock()) {
+                clock: any Clock<Duration> = ContinuousClock(), providerActivity: ProviderActivity = .shared) {
         self.store = store
         self.dataDragon = dataDragon
         self.makeClient = makeClient
         self.live = live
         self.buildSource = buildSource
+        self.providerActivity = providerActivity
         self.sleep = Self.sleeper(clock)
     }
 
@@ -434,6 +436,7 @@ public final class Coordinator {
     }
 
     public func updateSettings(_ s: Settings) {
+        defer { providerActivity.observe(self) }
         let old = settings
         settings = s
         settingsTouched = true
@@ -630,6 +633,7 @@ private extension Coordinator {
 
     /// starts and stops the loops for the current process and client state, then derives the phase.
     func reconcile() {
+        defer { providerActivity.observe(self) }
         defer { syncReview() }
         guard clientRunning || gameRunning else {
             goToSleep()
@@ -715,6 +719,7 @@ private extension Coordinator {
     }
 
     func handleChampSelect(_ info: ChampSelectInfo?) {
+        defer { providerActivity.observe(self) }
         guard let info else {
             clearSelection()
             advisor.reset()
@@ -778,6 +783,7 @@ private extension Coordinator {
             let build = await buildSource.baseBuild(championID: champion.id, role: role, aram: aram)
             guard !Task.isCancelled, let self, self.prefetchKey == key else { return }
             self.prefetchedBase = build
+            self.providerActivity.draftItems(self)
         }
     }
 }
@@ -923,6 +929,7 @@ private extension Coordinator {
                 checkingGameMode = false
                 reconcile()
             }
+            if !Task.isCancelled { providerActivity.observe(self) }
             // stale credentials / client restarting: rediscover next tick.
             if !Task.isCancelled { stopEvents(); self.client = nil }
             return
@@ -959,6 +966,7 @@ private extension Coordinator {
     }
 
     func liveTick() async {
+        defer { providerActivity.observe(self) }
         do {
             let s = try await live.fetch()
             guard !Task.isCancelled else { return }
@@ -1265,6 +1273,7 @@ private extension Coordinator {
     func setBaseBuild(_ build: BaseBuild, for game: GameSession) {
         game.base = build
         baseBuild = build
+        providerActivity.observe(self)
     }
 
     func enqueueSpikes(_ alerts: [SpikeAlert]) {

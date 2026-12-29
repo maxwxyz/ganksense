@@ -19,9 +19,10 @@ Open the **display icon** in the menu bar popover to keep a resizable window on 
 ## If OP.GG appears inactive
 
 1. Check **Settings → General → Builds**. When enabled, the setting allows online requests. Individual recommendations can still use built-in templates. Check the build label in the companion window.
-2. Open **Status**. Request attempts and cache hits are separate counts since app launch. Cache entries are patch-specific and normally reused for a day. A failed refresh can reuse an older entry. An unusable response can mean a missing recommendation or a changed response format.
-3. Select **Test OP.GG** for an uncached Jinx ADC item query with no summoner information. This checks connectivity and item parsing. A successful response cannot establish matchup coverage. **Retry OP.GG** in the companion window retries the current selection or live build.
-4. If the test works but both counts stay unchanged through another new pick, check the client and live connection rows in Status. A missing draft selection, unsupported game mode or unknown player can prevent advice requests. Copy diagnostics excludes the player name and provider response.
+2. Open **Settings → Status → OP.GG activity**. The first line explains the current draft or game state. Expand the list for recent hovers, assigned or estimated roles, requests, HTTP status, unavailable recommendations and item sources. A role lookup in blind pick can check several lanes. The draft and game counts exclude manual tests. Totals since launch include them.
+3. **Cache hit** means a patch-specific response was reused within a day. **Cache fallback** means an older copy from that patch was still available after a failed refresh. An HTTP 200 response may lack a valid rune page or qualifying counters. The activity list shows which fields were usable.
+4. **Test OP.GG** sends three uncached queries for Jinx ADC items, advice and a matchup with Ashe. It uses no account information. These test rows are marked separately. **Retry OP.GG** in the companion window retries the current selection or live build.
+5. If the test works but gameplay triggers no activity, check the client and live connection rows. A missing selection, unsupported mode or unknown player can prevent requests. **Copy diagnostics** includes the totals and up to 48 recent events. The activity list lives in memory and excludes player names, game IDs, request arguments and response text.
 
 ## Comparison research
 

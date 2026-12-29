@@ -123,3 +123,34 @@ private actor ModeSource: ClientSource, BaseBuildSource, ChampSelectAdviceSource
         #expect(LCUClient.decodeLobby(DraftFixtures.data(#"{"gameConfig":{"queueId":420}}"#)).isEmpty)
     }
 }
+
+extension ModePreparationTests {
+    @Test func activityFollowsDraftAndRoleChangesWithoutRepeatingEveryPoll() async throws {
+        var info = ChampSelectInfo(championKey: 222, role: nil)
+        info.step = .pick
+        info.gameID = 123456789
+        let source = ModeSource(info)
+        let activity = ProviderActivity()
+        let c = Coordinator(store: makeTempStore(), dataDragon: nil, makeClient: { source }, live: ControlledLive(),
+                            buildSource: source, clock: FastClock(), providerActivity: activity)
+        defer { c.stop() }
+        let (items, champions) = try #require(Coordinator.bundledCatalogs())
+        await c.installCatalogs(items: items, champions: champions)
+        c.leagueProcessChanged(clientRunning: true, gameRunning: false)
+        for _ in 0..<1000 where c.assumedRole == nil { try await Task.sleep(for: .milliseconds(2)) }
+        #expect(activity.report.contains("estimating role"))
+        #expect(activity.report.contains("Pick · hover · SUPPORT estimated"))
+        c.chooseBlindRole(.top)
+        for _ in 0..<10 { activity.observe(c) }
+        #expect(activity.entries.filter { $0.message.contains("TOP chosen") }.count == 1)
+        #expect(!activity.report.contains("123456789"))
+        let probe = activity.begin(.test)
+        activity.finish(probe, resource: .test, status: 200, result: .usable)
+        activity.hit(.items(.top), fallback: false, result: .usable)
+        #expect(activity.matchSummary?.contains("0 requests · 1 cache hit") == true)
+        var settings = c.settings
+        settings.useOPGG = false
+        c.updateSettings(settings)
+        #expect(activity.entries.last?.message == "OP.GG disabled")
+    }
+}

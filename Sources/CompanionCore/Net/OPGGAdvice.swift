@@ -49,40 +49,56 @@ extension OPGGClient: ChampSelectAdviceSource {
         }
     }
 
-    private func analysis(championID: String, role: Role, aram: Bool) async -> ChampionAdvice? {
+    /// Three uncached lookups using fixed champions. No user or scout identity is needed.
+    public func testRecommendations() async -> String {
+        async let items = testConnection()
+        async let advice = analysis(championID: "Jinx", role: .adc, aram: false, test: true)
+        async let guide = matchup(championID: "Jinx", championName: "Jinx", opponentID: "Ashe",
+                                  opponentName: "Ashe", role: .adc, test: true)
+        let (build, page, tip) = await (items, advice, guide)
+        return [build ? "Items available" : "No items",
+                page?.runes != nil ? "runes available" : "no runes",
+                "\(page?.counters.count ?? 0) counters",
+                tip != nil ? "matchup available" : "no matchup"].joined(separator: " · ")
+    }
+
+    private func analysis(championID: String, role: Role, aram: Bool, test: Bool = false) async -> ChampionAdvice? {
         let file = cacheFile(championID: championID, name: aram ? "aram_advice" : "\(role.rawValue)_advice2")
-        if let cached: ChampionAdvice = await Self.cached(file, maxAge: Self.cacheMaxAge) { return cached }
-        let arguments: [String: Any] = [
+        return await load(test ? .testAdvice : .advice(aram ? nil : role), file: test ? nil : file,
+                          tool: "lol_get_champion_analysis", arguments: [
             "champion": Self.opggName(championID),
             "position": role.rawValue,
             "game_mode": aram ? "aram" : "ranked",
             "desired_output_fields": Self.adviceFields,
-        ]
-        guard let text = await fetchText(tool: "lol_get_champion_analysis", arguments: arguments)
-        else { return await Self.cached(file) }
-        guard let parsed = try? OPGGParser.parse(text),
-              let advice = Self.advice(from: parsed.root, headers: parsed.headers) else {
-            await ProviderActivity.shared.invalid()
-            return await Self.cached(file)
+        ], details: { advice in
+            .advice(runes: advice.runes != nil, spells: !advice.spellNames.isEmpty,
+                    skills: !advice.skillMax.isEmpty, counters: advice.counters.count)
+        }) { text in
+            let parsed = try OPGGParser.parse(text)
+            return Self.advice(from: parsed.root, headers: parsed.headers)
         }
-        Self.writeCache(advice, to: file)
-        return advice
     }
 
     public func matchupTip(championID: String, championName: String, opponentID: String, opponentName: String,
                            role: Role) async -> MatchupTip? {
+        await matchup(championID: championID, championName: championName, opponentID: opponentID,
+                      opponentName: opponentName, role: role, test: false)
+    }
+
+    private func matchup(championID: String, championName: String, opponentID: String, opponentName: String,
+                         role: Role, test: Bool) async -> MatchupTip? {
         let file = cacheFile(championID: championID, name: "vs3_\(opponentID)_\(role.rawValue)")
-        if let cached: MatchupTip = await Self.cached(file, maxAge: Self.cacheMaxAge) { return cached }
-        let arguments: [String: Any] = [
+        return await load(test ? .testMatchup : .matchup(role), file: test ? nil : file,
+                          tool: "lol_get_lane_matchup_guide", arguments: [
             "my_champion": Self.opggName(championID),
             "opponent_champion": Self.opggName(opponentID),
             "position": role.rawValue,
-        ]
-        guard let text = await fetchText(tool: "lol_get_lane_matchup_guide", arguments: arguments),
-              let tip = Self.matchupTip(fromJSON: text, mine: championName, opponent: opponentName)
-        else { return await Self.cached(file) }
-        Self.writeCache(tip, to: file)
-        return tip
+        ], details: { tip in
+            .matchup(runes: tip.runes != nil, items: !tip.coreItemIDs.isEmpty)
+        }) { text in
+            try Self.matchupTip(fromObject: JSONSerialization.jsonObject(with: Data(text.utf8)),
+                                mine: championName, opponent: opponentName)
+        }
     }
 
     static let maxCounters = 8
@@ -164,7 +180,11 @@ extension OPGGClient: ChampSelectAdviceSource {
     /// the lane matchup guide is plain json, not the op.gg dsl. `lane_advantage_champion` names the favored
     /// champion (display name), "EVEN", or is null (mirror matchups, thin data): then there is no verdict.
     static func matchupTip(fromJSON text: String, mine: String, opponent: String) -> MatchupTip? {
-        guard let object = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+        try? matchupTip(fromObject: JSONSerialization.jsonObject(with: Data(text.utf8)), mine: mine, opponent: opponent)
+    }
+
+    private static func matchupTip(fromObject json: Any, mine: String, opponent: String) -> MatchupTip? {
+        guard let object = json as? [String: Any],
               let data = object["data"] as? [String: Any],
               let edge = data["lane_advantage_champion"] as? String else { return nil }
         func norm(_ s: String) -> String { s.lowercased().filter { $0.isLetter || $0.isNumber } }

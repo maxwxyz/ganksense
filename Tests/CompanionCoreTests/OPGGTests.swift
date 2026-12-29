@@ -98,3 +98,72 @@ extension OPGGClientTests {
     let advice = try #require(OPGGClient.advice(from: parsed.root, headers: parsed.headers))
     #expect(advice.counters.first?.name == "Annie" && advice.spellNames == ["Flash", "Ignite"])
 }
+
+extension OPGGClientTests {
+    @MainActor @Test func activityDistinguishesRepliesHitsAndStaleFallbacks() async {
+        let activity = ProviderActivity()
+        let client = OPGGClient(session: OPGGTestSupport.makeSession(), cacheDir: cacheDir,
+                                patch: "16.23.1", activity: activity)
+        OPGGStubProtocol.reset(.respond(status: 200, body: OPGGFixtures.jinxResponse))
+        _ = await client.baseBuild(championID: "Jinx", role: .adc)
+        _ = await client.baseBuild(championID: "Jinx", role: .adc)
+        OPGGTestSupport.age(cacheDir, hours: 30)
+        OPGGStubProtocol.reset(.respond(status: 429, body: "Sensitive"))
+        #expect(await client.baseBuild(championID: "Jinx", role: .adc) != nil)
+        #expect(activity.entries.map(\.message) == [
+            "Items · ADC · HTTP 200 · usable",
+            "Items · ADC · cache hit · usable",
+            "Items · ADC · HTTP 429 · request failed",
+            "Items · ADC · cache fallback · usable"
+        ])
+        #expect(activity.summary == "2 requests · 2 cache hits · HTTP 429")
+        #expect(activity.failed)
+        #expect(!activity.report.contains("Sensitive"))
+    }
+
+    @MainActor @Test func activityExplainsMissingAdviceAndRedactsPrivateData() async {
+        let activity = ProviderActivity()
+        let client = OPGGClient(session: OPGGTestSupport.makeSession(), cacheDir: cacheDir,
+                                patch: "16.23.1", activity: activity)
+        OPGGStubProtocol.reset(.respond(status: 200, body:
+            #"{"result":{"structuredContent":{"data":{"summoner_spells":{"ids":[4,14]}}}}}"#))
+        _ = await client.advice(championID: "PrivateChampion", role: .mid)
+        #expect(activity.entries.last?.message.contains("no runes · spells · no skills · 0 counters") == true)
+        OPGGStubProtocol.reset(.respond(status: 200, body: #"{"result":{"content":[{"text":"Private malformed content"}]}}"#))
+        _ = await client.championPool(gameName: "PrivateName", tagLine: "PrivateTag", region: "PrivateRegion")
+        #expect(activity.entries.last?.message == "Scout pool · HTTP 200 · could not parse reply")
+        #expect(activity.failed)
+        OPGGStubProtocol.reset(.respond(status: 200, body: #"{"result":{"structuredContent":{"data":{}}}}"#))
+        _ = await client.matchupTip(championID: "PrivateChampion", championName: "PrivateName",
+                                    opponentID: "PrivateOther", opponentName: "PrivateOther", role: .mid)
+        #expect(activity.entries.last?.message == "Matchup · MID · HTTP 200 · no usable recommendations")
+        OPGGStubProtocol.reset(.respond(status: 200, body: #"{"error":{"message":"Private"}} "#))
+        _ = await client.augments(championKey: 123456)
+        #expect(activity.entries.last?.message == "ARAM augments · HTTP 200 · provider error or missing content")
+        #expect(activity.summary.contains("3 unusable replies"))
+        OPGGStubProtocol.reset(.respond(status: 200, body: OPGGFixtures.jinxResponse))
+        #expect(await client.testConnection())
+        #expect(!activity.failed)
+        #expect(activity.entries.last?.message == "Test · Jinx ADC items · HTTP 200 · usable")
+        #expect(!activity.report.contains("Private"))
+        #expect(!activity.report.contains("123456"))
+    }
+}
+
+extension OPGGClientTests {
+    @MainActor @Test func fullProbeLabelsThreeQueriesAndNeverWritesToCache() async {
+        let activity = ProviderActivity()
+        let client = OPGGClient(session: OPGGTestSupport.makeSession(), cacheDir: cacheDir,
+                                patch: "16.23.1", activity: activity)
+        OPGGStubProtocol.reset(.respond(status: 200, body: #"""
+        {"result":{"structuredContent":{"data":{"lane_advantage_champion":"EVEN",
+          "core_items":[{"ids":[2523,3085,3031]}],"summoner_spells":{"ids":[4,14]}}}}}
+        """#))
+        let report = await client.testRecommendations()
+        #expect(report == "Items available · no runes · 0 counters · matchup available")
+        #expect(OPGGStubProtocol.requestCount() == 3)
+        #expect(activity.entries.count == 3)
+        #expect(activity.entries.allSatisfy { $0.message.hasPrefix("Test · ") })
+        #expect(OPGGTestSupport.contents(cacheDir).isEmpty)
+    }
+}

@@ -17,3 +17,18 @@ import Testing
     #expect(value?.useOPGG == true)
     #expect(decodeSettings(#"{"setupComplete":false,"useOPGG":true}"#)?.useOPGG == false)
 }
+
+@MainActor @Test func providerTimelineCapsEntriesAndKeepsParallelResultsOnTheirOriginalRows() {
+    let activity = ProviderActivity()
+    let first = activity.begin(.items(.mid))
+    let second = activity.begin(.matchup(.mid))
+    activity.finish(second, resource: .matchup(.mid), status: 403, result: .http)
+    activity.finish(first, resource: .items(.mid), status: 200, result: .usable)
+    #expect(activity.entries.first?.message.contains("200") == true)
+    #expect(activity.entries.last?.message.contains("403") == true)
+    for _ in 0..<ProviderActivity.limit { activity.hit(.items(.mid), fallback: false, result: .usable) }
+    #expect(activity.entries.count == ProviderActivity.limit)
+    #expect(activity.entries.first?.id == second + 1)
+    #expect(!activity.report.contains("403"))
+    #expect(activity.summary.hasPrefix("2 requests"))
+}
