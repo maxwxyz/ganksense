@@ -42,7 +42,7 @@ public final class Coordinator {
     public func markBuff(_ crest: Crest, _ action: BuffMark) {
         guard phase == .inGame, let game = session, let snapshot, liveStatus == .connected,
               snapshot.isSummonersRift || snapshot.isPracticeTool, let time = snapshot.gameData?.gameTime,
-              time > 0, let me = snapshot.me, action != .collected || !me.isDead else { return }
+              time > 0, snapshot.me != nil, action != .collected || !snapshot.localPlayerDead else { return }
         game.timers.mark(crest, action, at: time)
         buffReadings = game.timers.readings(snapshot, settings: settings)
     }

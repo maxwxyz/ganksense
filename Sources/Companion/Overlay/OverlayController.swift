@@ -38,6 +38,7 @@ final class OverlayController {
         self?.quickCommand(command)
     }
     private var tabHeld = false
+    private var previousShop = false
     private var click = CardClick()
     private var lastGoalState: GoalState?
 
@@ -163,7 +164,7 @@ final class OverlayController {
         // Sample enabled shortcuts only during a foreground game.
         let buffs = settings.buffShortcuts && c.snapshot?.isHowlingAbyss == false && c.liveStatus == .connected
         let shopEnabled = settings.overlayEnabled && settings.showShopOverlay
-        let tabEnabled = settings.showWhileHoldingTab && (settings.overlayEnabled || !settings.companionDisplay.isEmpty)
+        let tabEnabled = settings.showWhileHoldingTab && (settings.overlayEnabled || !settings.companionDisplay.isEmpty || model.manualCompanionOpen)
         let pointer = liveVisible && settings.clickToPin
         let lane = liveVisible && settings.laneShortcuts && c.snapshot?.isHowlingAbyss == false
         let quick = settings.quickHUD && !c.tft.active
@@ -514,7 +515,10 @@ final class OverlayController {
             tab: tabHeld, dead: game?.localPlayerDead == true,
             time: game?.gameData?.gameTime ?? 0,
             starting: coordinator.suggestion?.reasons.contains("starting item") == true, shop: tab.shopOpen)
-        let raise = OverlayVisibility.raisePanels(active: state.active, from: state.moment, to: moment)
+        let shop = preview == .off && tab.shopOpen
+        let raise = OverlayVisibility.raisePanels(active: state.active, from: state.moment, to: moment,
+                                                  shopChanged: shop != previousShop)
+        previousShop = shop
         let settings = coordinator.settings
         set(\.moment, moment)
         set(\.preset, settings.overlayPreset)

@@ -14,7 +14,7 @@ public struct CoachingTip: Equatable, Sendable {
         let allies = snapshot.allies + [me]
         let ahead = allies.filter { !$0.isDead }.count - enemies.filter { !$0.isDead }.count
         let lane = enemies.filter { role != nil && $0.position.flatMap(Role.init(livePosition:)) == role }
-        if me.isDead, let killer = DeathRecorder.deaths(in: snapshot).last?.killer {
+        if snapshot.localPlayerDead, let killer = DeathRecorder.deaths(in: snapshot).last?.killer {
             return Self(title: "Last death · \(killer)", text: "Was the wave exposed or did a second enemy join? Check the recap before returning.")
         }
         if let spike {

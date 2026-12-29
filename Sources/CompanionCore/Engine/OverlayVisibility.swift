@@ -26,8 +26,11 @@ public enum OverlayVisibility {
 
     /// The HUD can stay active for the whole game. A mode change must also
     /// bring the panels forward when neither the frame nor the alpha changed.
-    package static func raisePanels(active: Bool, from: OverlayMoment, to: OverlayMoment) -> Bool {
-        !active || from != to
+    package static func raisePanels(active: Bool, from: OverlayMoment, to: OverlayMoment,
+                                    shopChanged: Bool = false) -> Bool {
+        // Death and the scoreboard take precedence over shopping. The game
+        // still changes its front window when the shop opens or closes.
+        !active || from != to || shopChanged
     }
 
     /// AppKit considers a window visible even when another window obscures it.

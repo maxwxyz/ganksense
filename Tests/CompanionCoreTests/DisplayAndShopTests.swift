@@ -170,6 +170,10 @@ private let external = GameDisplay.Screen(id: 2, bounds: CGRect(x: -2560, y: -35
     }
     #expect(OverlayVisibility.raisePanels(active: true, from: .alive, to: .dead))
     #expect(OverlayVisibility.raisePanels(active: true, from: .alive, to: .shop))
+    for moment in [OverlayMoment.dead, .tab] {
+        #expect(OverlayVisibility.raisePanels(active: true, from: moment, to: moment, shopChanged: true))
+        #expect(!OverlayVisibility.raisePanels(active: true, from: moment, to: moment, shopChanged: false))
+    }
 }
 
 @Test func coveredAndTransparentHUDWindowsRecoverWithoutAVisibilityToggle() {
@@ -278,4 +282,26 @@ private let external = GameDisplay.Screen(id: 2, bounds: CGRect(x: -2560, y: -35
     shop.show(now: 23)
     key(escape: true, at: 24)
     #expect(!shop.open)
+}
+
+@Test func delayedDeathFlagClearsHeldBuffAndUsesRecapWithoutLosingPickup() throws {
+    var game = try decodeSnapshot(json: """
+    {"gameData":{"mapNumber":11,"gameMode":"CLASSIC","gameTime":606},
+     "activePlayer":{"riotId":"local#1","championStats":{"maxHealth":1400,"currentHealth":0}},
+     "allPlayers":[{"riotId":"local#1","team":"ORDER","isDead":false,"scores":{"deaths":1}},
+                   {"riotId":"enemy#2","championName":"Vi","team":"CHAOS"}]}
+    """)
+    game.events = [.init(id: 1, name: "ChampionKill", time: 605, killer: "enemy#2", victim: "local#1")]
+    #expect(game.localPlayerDead && game.me?.isDead == false)
+    var timers = BuffTimers()
+    timers.mark(.red, .collected, at: 555)
+    timers.mark(.blue, .dropped, at: 603)
+    let readings = timers.readings(game, settings: Settings())
+    #expect(!readings.contains(where: { $0.label == "Red held" }))
+    #expect(readings.first?.clock == "3:57")
+    let tip = CoachingTip.select(game, lead: nil, pace: nil, threat: nil, matchup: nil, spike: nil, suggestion: nil)
+    #expect(tip?.title.contains("Vi") == true)
+    game.activePlayer?.championStats?.currentHealth = 1400
+    #expect(!game.localPlayerDead)
+    #expect(!timers.readings(game, settings: Settings()).contains(where: { $0.label == "Red held" }))
 }
