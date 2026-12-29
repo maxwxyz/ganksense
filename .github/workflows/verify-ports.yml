@@ -11,14 +11,14 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - {port: draft, sha: "9b5b71fb4bb611efae52afdc802626ab8d5b78ed"}
-          - {port: progress, sha: "3f38ad567b260d824a26c46473ad573c55ade7e2"}
-          - {port: queue, sha: "9118ecd8e66a6401509efe86d8f51868c58296d2"}
-          - {port: tft, sha: "2de4809992dc472c6e015cf52dc7b97cf507a0d9"}
-          - {port: overlay, sha: "6daf05e1eb29ff2f1ddb00c11e61fb30c3b9e1e8"}
-          - {port: diagnostics, sha: "1b5e9d4d6c15e3d4e2bb4cfff897bda9dc820626"}
-          - {port: hovers, sha: "05f391b88f983351752e8057efde73595701d94e"}
-          - {port: provider, sha: "bd80cac92ccecd4341e3b6de32a03d1ddf3ba044"}
+          - {port: draft, sha: "c7c6a9ba5fb3f6bcca75cacfa49b5274495368e9"}
+          - {port: progress, sha: "da2afc4ea88afd6bb8486fe9a6f47fe86eb59668"}
+          - {port: queue, sha: "819c35db733284e767b41627293660ae0a78e349"}
+          - {port: tft, sha: "fc43cd09cda059e12df71a25cb6720af7b5f5a75"}
+          - {port: overlay, sha: "3915086824c69bd8bc32e987d0f39acc5db20fc0"}
+          - {port: diagnostics, sha: "ae398ac1ce351f5f549e44986512fe361ea43088"}
+          - {port: hovers, sha: "e68ac342caf3ab873e70cbe189e5e89a5e03f165"}
+          - {port: provider, sha: "3150bc37b2ae8e735ba68696425b09a12dfcf0ff"}
     name: ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
