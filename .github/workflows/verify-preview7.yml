@@ -41,6 +41,9 @@ jobs:
           extension OverlayController {
               func verifyDemo() {
                   precondition(model.isDemo)
+                  precondition(ItemIcon.shortName("Mortal Reminder") == "MR")
+                  precondition(ItemIcon.shortName("Boots") == "BOO")
+                  precondition(ItemIcon.shortName("3157") == "3157")
                   Task { @MainActor in
                       var opened = false, checkedWindows = false
                       var first = false, respawn = false, checkedShop = false
