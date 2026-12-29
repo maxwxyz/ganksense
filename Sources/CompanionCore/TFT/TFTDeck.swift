@@ -67,7 +67,24 @@ package struct TFTDeck: Identifiable, Equatable, Sendable {
     }
     private static func payload(_ text: String) throws -> (Row,Any) {
         guard text.utf8.count <= 1_000_000 else { throw TFTCatalog.CatalogError.incomplete }
-        let root = try JSONSerialization.jsonObject(with: Data(text.utf8))
+        let root: Any
+        if let json = try? JSONSerialization.jsonObject(with: Data(text.utf8)) {
+            root = json
+        } else {
+            let parsed = try OPGGParser.parse(text)
+            func unpack(_ value: OPGGValue) -> Any {
+                switch value {
+                case let .string(s): return s
+                case let .number(n): return n
+                case let .bool(b): return b
+                case .null: return NSNull()
+                case let .array(list): return list.map(unpack)
+                case let .object(name, args):
+                    return Dictionary(zip(parsed.headers[name] ?? [], args.map(unpack)), uniquingKeysWith: { first,_ in first })
+                }
+            }
+            root = unpack(parsed.root)
+        }
         let envelope = root as? Row ?? [:]
         return (envelope, envelope["data"] ?? root)
     }

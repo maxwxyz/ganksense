@@ -51,3 +51,24 @@ private let fixture = """
     try history.clear()
     #expect(TFTArchive(directory:dir).matches.isEmpty)
 }
+
+@Test func compactProviderResponsesAndRawListsUseTheSameCatalog() throws {
+    let catalog = try #require(TFTCatalog.bundled)
+    let compact = """
+    class Champion: key
+    [Champion("DA_19_Ahri"),Champion("unknown")]
+    """
+    #expect(try TFTDeck.carriers(compact,catalog:catalog) == ["Ahri"])
+    let list = #"{"result":{"structuredContent":[{"key":"DA_19_Ahri"}]}}"#
+    let text = try #require(OPGGClient.extractText(Data(list.utf8)))
+    #expect(try TFTDeck.carriers(text,catalog:catalog) == ["Ahri"])
+}
+
+@Test func unitRoleAndRefreshMetadataSurviveCatalogChanges() throws {
+    let catalog = try #require(TFTCatalog.bundled)
+    var plan = TFTPlan()
+    plan.carryName = "Jax"
+    #expect(plan.effectiveCarry(catalog) == .fighter)
+    plan.carryName = "DA_19_Ahri"
+    #expect(plan.effectiveCarry(catalog) == .caster)
+}

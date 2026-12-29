@@ -84,7 +84,7 @@ final class TFTBook {
         message = ""
         request = Task { [weak self,weak model] in
             guard let self, let model else { return }
-            func valid() -> Bool {
+            @MainActor func valid() -> Bool {
                 !Task.isCancelled && model.coordinator.settings.useOPGG && !reference.locked &&
                 reference.catalog == catalog && model.coordinator.tft.phase != .inProgress
             }

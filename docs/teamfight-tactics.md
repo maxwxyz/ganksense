@@ -7,7 +7,7 @@ Open Teamfight Tactics from the menu bar. A second window can be moved to anothe
 1. Open Set data and refresh the CommunityDragon catalog. Load item art and portraits if desired. Until then, colored initials and item symbols identify entries.
 2. With Use OP.GG builds enabled, open Comps and choose Load comps. Filter by tier, name, trait or champion. Stars beside a row mark favorites for the session. A small sample means fewer than 1,000 games.
 3. Select a comp. The cost-sorted endboard lists target stars and marks core units. Review recipes, component priorities, item alternatives and other comps that share core items. Select two cells to swap them. The example formation and leveling plan are local practice heuristics.
-4. Choose Use this comp and an edge. In a confirmed foreground game, Option + T cycles through Board, Items, Plan, Formation and the collapsed header. Change the key in Settings → Overlay. The panel ignores clicks. macOS may require Input Monitoring for the shortcut.
+4. Choose Use this comp and an edge. In a confirmed foreground game, Option + T cycles through Board, Items, Plan, Formation and the collapsed header. Change the key in Settings → Overlay. The panel ignores clicks. Only the chosen key and modifiers are sampled while the pinned comp is visible over a foreground TFT match.
 5. Items offers a recipe grid and personal notes. Pinning one replaces the selected comp. Practice uses only your hypothetical inputs and pauses during a confirmed game. Its calculated rows cannot be pinned.
 
 ## Results and privacy

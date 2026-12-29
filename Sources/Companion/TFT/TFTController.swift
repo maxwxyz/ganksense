@@ -118,7 +118,7 @@ final class TFTController {
     private var active = false
     private var previewTask: Task<Void, Never>?
     private var previewPanel: TFTPinPanel?
-    private var keyMonitor: Any?
+    private var pagingTask: Task<Void,Never>?
     private var positionTask: Task<Void, Never>?
 
     init(model: AppModel) {
@@ -138,20 +138,6 @@ final class TFTController {
         host.autoresizingMask = [.width, .height]
         container.addSubview(host)
         panel.contentView = container
-        keyMonitor = NSEvent.addGlobalMonitorForEvents(matching:.keyDown) { [weak self] event in
-            guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .option, !event.isARepeat else { return }
-            let code = Int(event.keyCode)
-            Task { @MainActor in
-                guard let self, self.panel.isVisible, self.model.tftReference.book.selected != nil,
-                      let front = NSWorkspace.shared.frontmostApplication,
-                      self.model.coordinator.tft.showReference(frontmostID:front.bundleIdentifier,
-                                                             enabled:self.model.tftReference.enabled,hasPin:true),
-                      code == (self.model.coordinator.settings.shortcutKeys["TFT page"] ?? 17) else { return }
-                let book = self.model.tftReference.book
-                book.page = (book.page + 1) % 5
-                self.refresh()
-            }
-        }
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didLaunchApplicationNotification)
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didActivateApplicationNotification)
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.didTerminateApplicationNotification)
@@ -204,7 +190,7 @@ final class TFTController {
     }
 
     func stop() {
-        if let keyMonitor { NSEvent.removeMonitor(keyMonitor); self.keyMonitor = nil }
+        stopPaging()
         active = false
         model.previewTFTPin = nil
         endSample()
@@ -214,6 +200,36 @@ final class TFTController {
         panel.orderOut(nil)
         for (center, token) in observers { center.removeObserver(token) }
         observers.removeAll()
+    }
+
+    private func stopPaging() {
+        pagingTask?.cancel()
+        pagingTask = nil
+    }
+
+    private func watchPages() {
+        guard model.tftReference.book.selected != nil else { stopPaging(); return }
+        guard pagingTask == nil else { return }
+        pagingTask = Task { [weak self] in
+            var previous = false
+            while !Task.isCancelled {
+                do { try await Task.sleep(for:.milliseconds(45)) } catch { return }
+                guard let self, self.panel.isVisible, let app = NSWorkspace.shared.frontmostApplication,
+                      self.model.coordinator.tft.showReference(frontmostID:app.bundleIdentifier,
+                                                             enabled:self.model.tftReference.enabled,hasPin:true)
+                else { self?.pagingTask = nil; return }
+                let code = self.model.coordinator.settings.shortcutKeys["TFT page"] ?? 17
+                let mods = CGEventSource.flagsState(.combinedSessionState)
+                let down = mods.intersection([.maskCommand,.maskAlternate,.maskControl,.maskShift]) == .maskAlternate
+                    && CGEventSource.keyState(.combinedSessionState,key:CGKeyCode(code))
+                if down && !previous {
+                    let book = self.model.tftReference.book
+                    book.page = (book.page + 1) % 5
+                    self.refresh()
+                }
+                previous = down
+            }
+        }
     }
 
     private func track() {
@@ -253,6 +269,7 @@ final class TFTController {
               model.coordinator.tft.showReference(frontmostID: app.bundleIdentifier,
                                                    enabled: reference.enabled, hasPin: reference.hasPin)
         else {
+            stopPaging()
             positionTask?.cancel()
             positionTask = nil
             panel.orderOut(nil)
@@ -289,6 +306,7 @@ final class TFTController {
         let level = min(Int(CGShieldingWindowLevel()) + 1, Int(CGWindowLevelForKey(.maximumWindow)))
         if panel.level.rawValue != level { panel.level = NSWindow.Level(rawValue: level) }
         panel.orderFrontRegardless()
+        watchPages()
         model.overlayDiagnostics.record(.tft, "Shown in a foreground TFT game")
     }
 

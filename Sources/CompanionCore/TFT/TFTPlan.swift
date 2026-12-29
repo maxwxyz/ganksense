@@ -35,8 +35,8 @@ public struct TFTPlan: Equatable, Sendable {
 
     package func effectiveCarry(_ catalog: TFTCatalog?) -> Carry {
         guard automaticRole, let role = unit(carryName, catalog)?.role?.lowercased() else { return carry }
-        if role.contains("caster") || role.contains("magic") || role.hasPrefix("ap") { return .caster }
         if role.contains("fighter") || role.contains("assassin") || role.contains("tank") { return .fighter }
+        if role.contains("caster") || role.contains("magic") || role.hasPrefix("ap") { return .caster }
         return .physical
     }
 
