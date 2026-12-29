@@ -26,7 +26,7 @@ Open the **display icon** in the menu bar popover for a resizable companion wind
 
 **In champ select**
 
-- **Banner above the client** with runes, items and spells. Click Apply to select the ganksense rune page, set spells and replace the ganksense item set for your champion and map. Changes you make to spells during select take priority. Set your Flash key under Settings > General.
+- **Banner above the client** with runes, items and spells. Click Apply to select the ganksense rune page, set spells and replace the ganksense item set for your champion and map. The app checks your locked pick before each write. Item-only saves have their own confirmation. Changes you make to spells during select take priority. Set your Flash key under Settings > General.
 - **Apply items** appears when a rune recommendation is unavailable, including with built-in builds. It saves only the ganksense set. In League’s shop, open **Item Sets** and select **ganksense**. The app cannot change which shop tab League opens or buy items for you.
 - **Draft steps** show up to three filtered ban ideas, up to five familiar picks with your local matchup record and likely team damage mix, then the final build and a warning if the active rune page differs. OP.GG rates show the sample size and the patch used for the build cache. Under 150 games, or five for personal records, the banner marks the sample as small. Without a sample you may see role examples. Select a revealed opponent in the companion window to compare matchup runes when available.
 - **ARAM** uses Howling Abyss builds and spells, with your bench champions’ records in the last 20 client matches. It never swaps champions.
@@ -42,8 +42,8 @@ Open the **display icon** in the menu bar popover for a resizable companion wind
 
 The overlay is hidden by default. It appears when something important happens, while you are dead, or while you hold **Tab**. It can show:
 
-- **While dead**, see respawn seconds, spendable gold, CS/min, kill participation, players alive and the last confirmed killer when available. Hold **Tab** to see more. Check **Settings → Status** if nothing appears. Try Borderless mode if fullscreen hides overlays.
-- **Live pace** on Tab compares CS, estimated gold and vision with available targets. **Settings → Overlay → Keep pace visible in lane** keeps it on screen. Enable **Keep coaching tips visible** for a contextual reminder during play.
+- **While dead**, see respawn seconds, spendable gold, CS/min, kill participation, players alive and the last confirmed killer when available. Hold **Tab** to see more. Check **Settings → Status** if nothing appears. Under **Overlay activity**, check what was visible before switching away from League or preview the death panel, Tab, ARAM, champion select or TFT pin outside a match. Try Borderless mode if fullscreen hides overlays.
+- **Live pace** on Tab compares CS, estimated gold and vision independently. Open the companion window for a minute chart with earlier games in the same role and queue. A dashed next-tier line is a projection from full-game rates when available. **Settings → Overlay → Keep pace visible in lane** keeps it on screen. Enable **Keep coaching tips visible** for a contextual reminder during play.
 - **Purchase queue** in the companion window lets you put a suggested item first and track purchases. This is separate from applying shop sets in draft.
 - **Enemy spells** on Tab and in the companion window show equipped spells only. The client does not supply reliable enemy cast times.
 - **Second screen** is optional under **Settings → Overlay → Second display**. Select **Automatic** or a specific display. It shows champ select, live stats or a TFT plan independently of the in-game overlay, and hides if it cannot identify a separate display.
@@ -58,6 +58,7 @@ The overlay is hidden by default. It appears when something important happens, w
 **After the game**
 
 - **Death review.** Each death gets a likely cause, for example a jungler gank or a teamfight. Treat it as a hint, not as a fact.
+- **Review by minute** in the recap. Select a metric and a minute to inspect its measured value and available comparisons. Up to three timestamped practice suggestions focus on the largest gaps or recorded deaths. Gaps in sampling remain blank.
 - **Pace per minute** compares CS, gold earned, time crowd-controlling other champions and vision score when available. [How ranked comparisons work](docs/game-progress.md#ranked-comparisons)
 - **Your last 10 games.** Patterns across recent games, in the menu bar window.
 
@@ -99,7 +100,7 @@ curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/inst
 
 The installer checks the latest public release on **maxwxyz/ganksense**, including prereleases. It verifies the ZIP checksum, app identity and signature before replacing an existing copy. Updates keep your data. The app offers a daily update check in **Settings → General**. It never installs updates automatically.
 
-Choose whether to use OP.GG in **Settings → General → Builds**. **Settings → Status → Test OP.GG** checks the connection and item response. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md).
+Choose whether to use OP.GG in **Settings → General → Builds**. **Settings → Status → Test OP.GG** checks Jinx ADC items, runes, counters and the matchup with Ashe without using cached data. The recent activity list separates requests, cache hits, fallback builds and unavailable data. Manual tests stay out of draft and game counts. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md).
 
 ### Uninstall
 
@@ -123,12 +124,13 @@ For older builds without cleanup support, check Login Items and Notifications in
 
 ganksense only uses Riot's official local APIs and public static data. It does not read game memory, does not press keys or move the mouse, and has no accounts and no telemetry.
 
-- **Local data** in `~/Library/Application Support/ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates, gold earned, crowd control, vision score, aggregate pace comparisons and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
+- **Local data** in `~/Library/Application Support/ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates, gold earned, crowd control, vision score, aggregate pace comparisons and rank changes. Game records can include minute samples of CS, estimated gold and vision, team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
 - **Riot:** public item and champion data from `ddragon.leagueoflegends.com`.
-- **TFT** plans stay in memory until you quit. Optional **Set data → Refresh** and **Daily until quit** download public data from CommunityDragon without sending your plan.
+- **TFT** plans stay in memory until you quit. Optional **Set data → Refresh** and **Daily until quit** download public data from CommunityDragon without sending your plan. Only the validated public set tables and download date are cached for offline use.
 - **GitHub** provides the latest public release information once a day. The request contains no data about you or your games, though like any web request it shows your IP address. You can turn it off with "Check for updates" in Settings > General.
 - **OP.GG** (only with "Use OP.GG builds" on): your champion, role and game mode for builds; the lane opponent for matchup tips; the ARAM augment list. When you open a player's row on the scout card, that player's Riot ID and region are sent once to load their champion pool. Nothing from OP.GG is cached under a player's name.
 - **League client:** the app reads your lobby, champ select and match history from the local client. It writes to the client only to accept a match (if auto-accept is on) and to apply a rune page, spells and an item set on click. Item sets are saved as a collection. The app preserves other sets, checks for concurrent edits and verifies the result. A custom set named ganksense blocks import.
+- **Diagnostics** show recent overlay changes and provider activity in memory. Copy diagnostics includes timings, display decisions, roles, request counts and response status without player names, credentials or response bodies.
 - **Your control** in Settings → General → Privacy lets you open the data folder or delete game history, notes and caches. Deleting history keeps settings.
 
 ## Permissions
