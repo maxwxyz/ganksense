@@ -16,6 +16,7 @@ import CompanionCore
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    private var tft: TFTController?
     private var overlay: OverlayController?
     private var banner: ChampSelectBannerController?
     private var scoutCard: ScoutCardController?
@@ -46,6 +47,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.openSettings = { [weak self] in self?.showSettings() }
         model.openHistory = { [weak self] in self?.showHistory() }
         model.openGameReview = { [weak self] record in self?.deathReview?.show(record) }
+
+        let tft = TFTController(model: model)
+        self.tft = tft
+        tft.start()
+        model.openTFT = { [weak self] in
+            self?.statusItem?.close()
+            self?.tft?.show()
+        }
 
         let overlay = OverlayController(model: model)
         overlay.start()
@@ -131,6 +140,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        tft?.stop()
         model.stop()
         popoverPreview?.stop()
     }

@@ -187,3 +187,13 @@ extension LCUConnection: HistorySource {
         return await c.historyPage(offset: offset, catalog: catalog)
     }
 }
+
+extension LCUConnection: TFTSource {
+    func gameSession() async -> TFTSession? {
+        try? await forward { await $0.gameSession() }
+    }
+
+    func tftResult() async -> TFTResult? {
+        try? await forward { await $0.tftResult() }
+    }
+}

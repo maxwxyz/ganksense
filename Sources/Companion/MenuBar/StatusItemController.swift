@@ -405,6 +405,9 @@ final class StatusItemController: NSObject {
     private func showMenu() {
         if isShown { close() }
         let menu = NSMenu()
+        let tft = NSMenuItem(title: "Teamfight Tactics…", action: #selector(openTFTFromMenu), keyEquivalent: "")
+        tft.target = self
+        menu.addItem(tft)
         let settings = NSMenuItem(title: "Settings…", action: #selector(openSettingsFromMenu), keyEquivalent: ",")
         settings.target = self
         menu.addItem(settings)
@@ -417,6 +420,7 @@ final class StatusItemController: NSObject {
         statusItem.menu = nil
     }
 
+    @objc private func openTFTFromMenu() { model.openTFT?() }
     @objc private func openSettingsFromMenu() { model.openSettings?() }
 
     func toggle() {
