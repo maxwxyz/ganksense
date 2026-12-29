@@ -211,8 +211,12 @@ public struct Player: Decodable, Sendable, Equatable {
         riotId = c.lenient(String.self, .riotId)
         riotIdGameName = c.lenient(String.self, .riotIdGameName)
         riotIdTagLine = c.lenient(String.self, .riotIdTagLine)
-        respawnTimer = c.lenient(Double.self, .respawnTimer) ?? 0
-        isDead = c.lenient(Bool.self, .isDead) ?? (respawnTimer > 0)
+        let seconds = c.lenient(Double.self, .respawnTimer)
+            ?? c.lenient(String.self, .respawnTimer).flatMap(Double.init) ?? 0
+        respawnTimer = seconds > 0 && seconds <= 300 ? seconds : 0
+        let flag = c.lenient(Bool.self, .isDead) ?? (c.lenient(Int.self, .isDead) == 1
+            || ["true", "1"].contains(c.lenient(String.self, .isDead)?.lowercased() ?? ""))
+        isDead = flag || respawnTimer > 0
         position = c.lenient(String.self, .position)
         summonerSpellNames = c.lenient(Spells.self, .summonerSpells)?.names ?? []
     }
@@ -374,6 +378,16 @@ extension LiveGameSnapshot {
     public var me: Player? {
         guard let ap = activePlayer else { return nil }
         return LiveRoster(allPlayers).activePlayer(ap)
+    }
+
+    /// The local death HUD can still appear when the roster flag arrives late.
+    /// Require a real health pool and a recorded death before trusting zero HP.
+    package var localPlayerDead: Bool {
+        guard let me else { return false }
+        if me.isDead || me.respawnTimer > 0 { return true }
+        guard let stats = activePlayer?.championStats, let maximum = stats.maxHealth,
+              maximum > 0, stats.currentHealth == 0 else { return false }
+        return me.scores.deaths > 0
     }
 
     public var myTeam: Team? { me?.team }

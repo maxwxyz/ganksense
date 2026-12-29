@@ -32,11 +32,12 @@ public enum OverlayModule: String, CaseIterable, Codable, Sendable {
 }
 
 public enum OverlayMoment: Sendable, Equatable {
-    case alive, tab, dead, start
+    case alive, tab, dead, shop, start
 
-    public static func resolve(tab: Bool, dead: Bool, time: Double, starting: Bool) -> Self {
+    public static func resolve(tab: Bool, dead: Bool, time: Double, starting: Bool, shop: Bool = false) -> Self {
         if tab { return .tab }
         if dead { return .dead }
+        if shop { return .shop }
         if starting, time > 0, time < 90 { return .start }
         return .alive
     }
@@ -45,6 +46,7 @@ public enum OverlayMoment: Sendable, Equatable {
         switch self {
         case .alive: []
         case .start: [.nextBuy]
+        case .shop: [.insights, .nextBuy, .shopping]
         case .dead where preset == .minimal: [.insights, .timers, .nextBuy, .shopping]
         case .dead where preset == .standard: [.insights, .timers, .nextBuy, .shopping, .augments, .spike, .damage, .gold, .pace, .coaching]
         case .tab where preset == .minimal: [.insights, .timers, .goal, .nextBuy, .gold, .pace]

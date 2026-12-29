@@ -180,7 +180,9 @@ struct OverlayView: View {
         case .timers:
             BuffTimerCard(readings: state.full ? c.timers : c.timers.filter(\.pickup))
         case .insights:
-            if let insights = c.insights { MatchInsightsCard(insights: insights, comparison: c.liveComparison) }
+            if let insights = c.insights {
+                MatchInsightsCard(insights: insights, comparison: c.liveComparison, shopping: state.moment == .shop)
+            }
         case .goal:
             if let goal = c.goal {
                 GoalBadge(progress: goal).alertCountdown(countdown(.goal), color: GoalBadge.color(goal.state))

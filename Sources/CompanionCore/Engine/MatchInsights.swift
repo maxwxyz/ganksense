@@ -12,7 +12,7 @@ public struct MatchInsights: Equatable, Sendable {
     public init?(_ snapshot: LiveGameSnapshot, previewDeath: Bool = false) {
         guard snapshot.hasLiveFeatures, let time = snapshot.gameData?.gameTime, time > 0,
               let me = snapshot.me else { return nil }
-        dead = previewDeath || me.isDead
+        dead = previewDeath || snapshot.localPlayerDead
         let seconds = previewDeath ? 23 : me.respawnTimer
         respawnSeconds = dead && seconds > 0 && seconds <= 300 ? Int(seconds.rounded(.up)) : nil
         gold = snapshot.activePlayer?.currentGold.flatMap { Int(exactly: $0.rounded(.down)) }
@@ -31,7 +31,7 @@ public struct MatchInsights: Equatable, Sendable {
         }
         pace = parts.joined(separator: "  ·  ")
         if !enemies.isEmpty, !previewDeath {
-            let ours = allies.filter { !$0.isDead }.count
+            let ours = allies.filter { !$0.isDead }.count - (dead && !me.isDead ? 1 : 0)
             let theirs = enemies.filter { !$0.isDead }.count
             alive = "Alive   Us \(ours)  ·  Them \(theirs)"
         } else {

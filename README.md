@@ -40,8 +40,10 @@ Open the **display icon** in the menu bar popover for a resizable companion wind
 
 **During the game**
 
-The overlay is hidden by default. It appears when something important happens, while you are dead, or while you hold **Tab**. It can show:
+The overlay is hidden by default. It appears when something important happens, while you are dead, when you press **P**, or while you hold **Tab**.
 
+- **Game display** under **Settings → Overlay** follows League automatically. Choose your game monitor there if full-screen mode hides its window. Use **Settings → Status → Death** or **Shop** outside a game to check placement.
+- **Shop** shows available gold and purchase guidance. Press **P** again or **Escape** to dismiss the shopping view. It times out after 20 seconds. League does not report shop visibility, so opening it with a mouse or a remapped key can be missed. While dead, the respawn view stays up independently. Disable **Show shopping tips on P** in Overlay settings to opt out.
 - **While dead**, see respawn seconds, spendable gold, CS/min, kill participation, players alive and the last confirmed killer when available. Hold **Tab** to see more. Check **Settings → Status** if nothing appears. Under **Overlay activity**, check what was visible before switching away from League or preview the death panel, Tab, ARAM, champion select or TFT pin outside a match. Try Borderless mode if fullscreen hides overlays.
 - **Live pace** on Tab compares CS, estimated gold and vision independently. Open the companion window for a minute chart with earlier games in the same role and queue. A dashed next-tier line is a projection from full-game rates when available. **Settings → Overlay → Keep pace visible in lane** keeps it on screen. Enable **Keep coaching tips visible** for a contextual reminder during play.
 - **Purchase queue** in the companion window lets you put a suggested item first and track purchases. A temporary gap in player or inventory data hides the list until the same player and match return. This is separate from applying shop sets in draft.
@@ -137,7 +139,7 @@ ganksense only uses Riot's official local APIs and public static data. It does n
 
 ganksense needs no macOS permissions. It does not ask for Input Monitoring, Screen Recording or Accessibility. It may ask to send notifications, which is optional.
 
-- During a supported game with League in front, the overlay checks Tab and modifier states when enabled. Optional buff shortcuts also check the number keys 1–4 while Option is held. No keystrokes are stored or sent to the game.
+- During a supported game with League in front, the overlay checks Tab and modifier states when enabled. The shop shortcut checks P, Escape and Enter to handle toggling, dismissal and chat. Optional buff shortcuts also check the number keys 1–4 while Option is held. No keystrokes are stored or sent to the game.
 - To place the overlay and the champ select banner, it reads only the position of the League windows, never their contents or titles.
 
 ## Legal

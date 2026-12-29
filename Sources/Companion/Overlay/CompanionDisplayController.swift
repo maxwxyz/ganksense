@@ -50,6 +50,12 @@ final class CompanionDisplayController {
 
     func start() {
         running = true
+        GameScreen.companionScreen = { [weak self] in
+            guard let self else { return nil }
+            if let window, window.isVisible { return window.screen?.companionID }
+            if let manualWindow, manualWindow.isVisible { return manualWindow.screen?.companionID }
+            return nil
+        }
         observer = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { [weak self] _ in
@@ -63,6 +69,7 @@ final class CompanionDisplayController {
 
     func stop() {
         running = false
+        GameScreen.companionScreen = nil
         if let observer { NotificationCenter.default.removeObserver(observer) }
         tracking?.cancel()
         window?.orderOut(nil)
@@ -107,9 +114,16 @@ final class CompanionDisplayController {
         let inGame = c.tft.active ? c.tft.phase == .inProgress : c.phase == .inGame
         let tftPID = c.tft.active ? NSRunningApplication.runningApplications(
             withBundleIdentifier: "com.riotgames.league.teamfighttactics").first?.processIdentifier : nil
-        let play = inGame ? GameScreen.gameArea(processID: tftPID)?.frame : ClientWindow.frame()
-        let league = play.flatMap { frame in
-            screens.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.companionID
+        let league: String?
+        if inGame {
+            // Use the display ID directly. AppKit frames can lag behind a full-screen switch.
+            league = GameScreen.gameDisplay(preferred: c.settings.gameDisplay,
+                                             companion: c.settings.companionDisplay,
+                                             processID: tftPID).map { String($0) }
+        } else {
+            league = ClientWindow.frame().flatMap { frame in
+                screens.first { $0.frame.contains(CGPoint(x: frame.midX, y: frame.midY)) }?.companionID
+            }
         }
         guard let id = CompanionDisplay.target(c.settings.companionDisplay, screens: screens.compactMap(\.companionID),
                                                league: league),

@@ -222,12 +222,14 @@ final class TFTController {
                 }
             }
         }
-        guard let area = GameScreen.gameArea(processID: app.processIdentifier)?.visible else {
+        let settings = model.coordinator.settings
+        guard let display = GameScreen.gameDisplay(preferred: settings.gameDisplay, companion: settings.companionDisplay,
+                                                    processID: app.processIdentifier, requireWindow: true) else {
             panel.orderOut(nil)
             model.overlayDiagnostics.record(.tft, "Hidden · TFT window unavailable")
             return
         }
-        let frame = pinFrame(area)
+        let frame = pinFrame(GameScreen.area(of: display).visible)
         if panel.frame != frame { panel.setFrame(frame, display: true) }
         if !panel.isVisible { panel.orderFrontRegardless() }
         model.overlayDiagnostics.record(.tft, "Shown in a foreground TFT game")

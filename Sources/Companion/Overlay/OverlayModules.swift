@@ -484,9 +484,11 @@ struct GoldLeadCard: View {
 struct MatchInsightsCard: View {
     let insights: MatchInsights
     let comparison: String?
+    var shopping = false
     @Environment(\.hudScale) private var k
 
     private var heading: String {
+        if shopping { return "Shop · P to close" }
         if let seconds = insights.respawnSeconds { return "Respawn in \(seconds)s" }
         return insights.dead ? "Respawning" : "Match overview"
     }

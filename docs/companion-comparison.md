@@ -8,9 +8,13 @@ Open the **display icon** in the menu bar popover to keep a resizable window on 
 | --- | --- | --- | --- |
 | Lobby and queue | Goal, recent form, history, Swiftplay picks when available | Ready notification if enabled | Prepare a rune page per Swiftplay pick, configure ready checks and notifications under General |
 | Draft | Local pick history, ban ideas, opponent selection, rune page, spells, skill order, item plan and matchup notes | Banner changes with ban, pick or finalization. A local pick intent or active pick can preview a champion before lock-in. | Choose a revealed opponent or keep Automatic. Use the matchup page when available or select standard. Click Apply after lock-in. Flash preference is in General. |
-| Live | Teams, spell loadouts, keystones, KDA, CS, items, pace targets, purchase queue, components and contextual tips | Tab for detail, automatic death panel, optional persistent pace, goal or tip, quiet event highlights | Add up to six available suggestions to a local purchase queue. Purchases leave the list. The overlay skips unavailable choices and respects starter items. The queue resets each game. |
+| Live | Teams, spell loadouts, keystones, KDA, CS, items, pace targets, purchase queue, components and contextual tips | Tab for detail, P for shopping, automatic death panel, optional persistent pace, goal or tip, quiet event highlights | Add up to six available suggestions to a local purchase queue. Purchases leave the list. The overlay skips unavailable choices and respects starter items. The queue resets each game. |
 | Review | Open the last game or browse history, role comparisons, goals and notes | Post-game review | Change the next goal or record a private reminder |
 | TFT | [Manual economy, shop, formation, trait, item and augment planner](teamfight-tactics.md) | One click-through reference pin | Choose the pin, side and catalog refresh preference. Check the [data limitations](tft-planning.md). |
+
+**Game display** in Overlay settings can pin the HUD to a particular monitor. Automatic follows the League process and remembers its last visible display while the same game is running. The companion window has a separate display preference. The recent overlay history under Status shows the display number.
+
+**Shopping cards** toggle on the standard P key while League is in front. Escape dismisses them. They time out after 20 seconds, since mouse clicks and custom shop shortcuts are invisible to the live feed. The death view takes priority and keeps shopping advice available until respawn. Try the Death and Shop previews under Status outside a match.
 
 **The League shop** has its own Item Sets tab. Applying a set in draft updates the ganksense set for that map and champion. The local purchase queue never clicks, buys, changes the shop tab or edits the client's current shopping queue.
 
