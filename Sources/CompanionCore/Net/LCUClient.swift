@@ -169,8 +169,8 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
             }
             guard await stillSelected(), !Task.isCancelled else { return .selectionChanged }
             let (_, status) = try await send("PUT", "/lol-perks/v1/currentpage", body: Data(String(id).utf8))
-            guard (200..<300).contains(status), let selected = await currentRunes(),
-                  selected.id == id, selected.matches(page) else { return .failed }
+            guard (200..<300).contains(status) else { return .failed }
+            guard let selected = await currentRunes(), selected.id == id, selected.matches(page) else { return .unverified }
             return .applied
         } catch {
             return .failed
@@ -250,14 +250,15 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
               let cell = s.localPlayerCellId,
               let me = s.myTeam?.first(where: { $0.cellId == cell }) else { return nil }
         let picked = me.championId ?? 0
-        let intent = me.championPickIntent ?? 0
-        // Some client versions put an in-progress hover only on the local pick action.
-        // Never treat a ban, someone else's hover, or a negative sentinel as a pick.
-        let action = s.actions?.joined().first {
-            $0.actorCellId == cell && $0.type?.lowercased() == "pick" &&
-                $0.isInProgress == true && $0.completed != true
-        }?.championId
-        let key = [picked, action ?? 0, intent].first { $0 > 0 }
+        // Some clients use -1 for no pick or put a hover only on the active pick action.
+        let activePicks = (s.actions ?? []).joined().filter {
+            $0.type?.lowercased() == "pick" && $0.isInProgress == true && $0.completed != true
+        }
+        func championOrHover(_ member: CSSession.Member) -> Int? {
+            let action = member.cellId.flatMap { id in activePicks.first { $0.actorCellId == id }?.championId }
+            return [member.championId, action, member.championPickIntent].compactMap { $0 }.first { $0 > 0 }
+        }
+        let key = championOrHover(me)
         let role = me.assignedPosition.flatMap { Role(lcuPosition: $0) }
         // A temporary duplicate assignment during a swap does not confirm an opponent.
         let laner = role.flatMap { role -> Int? in
@@ -276,10 +277,7 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
         for member in (s.myTeam ?? []) + (s.theirTeam ?? []) {
             if let id = member.championId, id > 0 { gone.insert(id) }
         }
-        let allies = (s.myTeam ?? []).filter { $0.cellId != cell }.compactMap { m -> Int? in
-            let id = (m.championId ?? 0) != 0 ? m.championId : m.championPickIntent
-            return (id ?? 0) > 0 ? id : nil
-        }
+        let allies = (s.myTeam ?? []).filter { $0.cellId != cell }.compactMap(championOrHover)
         var info = ChampSelectInfo(championKey: key, role: role, enemyLaner: laner,
                                enemyPicks: hasEnemyPositions ? [] : enemyLocked, unavailable: gone, allies: allies,
                                isDraft: role != nil && s.benchEnabled != true)
@@ -287,6 +285,10 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
         info.bench = (s.benchChampionIds ?? []).filter { $0 > 0 }
         if info.isDraft {
             info.step = .resolve(phase: s.timer?.phase, actions: s.actions ?? [], cell: cell, picked: picked > 0)
+        }
+        // Finalization can arrive before the chosen champion. Blind and ARAM use no draft timer.
+        if info.step == .finish, picked <= 0 || activePicks.contains(where: { $0.actorCellId == cell }) {
+            info.step = .pick
         }
         info.gameID = s.gameId
         info.mapID = s.benchEnabled == true ? 12 : 11

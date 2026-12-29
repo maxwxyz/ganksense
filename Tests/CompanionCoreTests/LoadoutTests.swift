@@ -49,6 +49,47 @@ import Testing
         #expect(DraftStub.snapshot().writes.isEmpty)
     }
 
+    @Test func returningToTheSameHoverStopsEveryRemainingWriteEvenAfterRelocking() async throws {
+        let client = DraftFixtures.client()
+        let normal = ["PUT /lol-perks/v1/pages/2", "PUT /lol-perks/v1/currentpage",
+                      "PATCH /lol-champ-select/v1/session/my-selection", "PUT /lol-item-sets/v1/item-sets/99/sets"]
+        let cases: [(DraftStub.State, Int)] = [
+            (.init(hoverNext: true), 0),
+            (.init(hoverAfter: "GET /lol-perks/v1/inventory"), 0),
+            (.init(hoverAfter: normal[0]), 1),
+            (.init(hoverAfter: normal[1]), 2),
+            (.init(hoverAfter: normal[2]), 3),
+            (.init(hoverDuringFinalCollectionRead: true), 3),
+        ]
+        for (state, writes) in cases {
+            DraftStub.reset(state)
+            let result = await client.applyLoadout(DraftFixtures.loadout)
+            #expect(result.items == .changed)
+            #expect(DraftStub.snapshot().writes == Array(normal.prefix(writes)))
+        }
+
+        let request = DraftFixtures.loadout
+        let plan = try #require(request.items)
+        DraftStub.reset(.init(hoverDuringFinalCollectionRead: true))
+        #expect(await client.applyItems(.init(selection: request.selection, plan: plan)) == .changed)
+        #expect(DraftStub.snapshot().writes.isEmpty)
+    }
+
+    @Test func feedbackDescribesOnlyWhatWasVerified() {
+        let saved = LoadoutFeedback.items(.applied)
+        #expect(saved.itemsOnly && saved.succeeded && !saved.loadoutApplied)
+        #expect(saved.message == "Items saved")
+        #expect(LoadoutFeedback.items(.unverified).succeeded == false)
+        #expect(LoadoutFeedback.items(nil).message == "Items · Client unavailable")
+        let partial = LoadoutFeedback.loadout(.init(runes: .applied, spells: .preserved, items: .unverified))
+        #expect(!partial.succeeded && !partial.itemsOnly)
+        #expect(partial.message == "Runes applied · Spells unchanged · Items unverified")
+        let all = LoadoutFeedback.loadout(.init(runes: .applied, spells: .applied, items: .applied))
+        #expect(all.loadoutApplied && !all.itemsOnly)
+        #expect(all.message == "Runes, spells and items applied")
+        #expect(!LoadoutFeedback.preview.succeeded)
+    }
+
     @Test func changedPickDuringInventoryOrSaveStopsTheRestOfTheLoadout() async {
         let client = DraftFixtures.client()
         DraftStub.reset(.init(losePickAfter: "GET /lol-perks/v1/inventory"))
@@ -132,5 +173,9 @@ import Testing
         DraftStub.reset(.init(staleReadback: true))
         let stale = await client.applyLoadout(DraftFixtures.loadout)
         #expect(stale.items == .unverified && stale.runes == .applied)
+        DraftStub.reset(.init(staleRuneReadback: true))
+        let missingRunes = await client.applyLoadout(DraftFixtures.loadout)
+        #expect(missingRunes.runes == .unverified && missingRunes.spells == .applied && missingRunes.items == .applied)
+        #expect(!LoadoutFeedback.loadout(missingRunes).succeeded)
     }
 }

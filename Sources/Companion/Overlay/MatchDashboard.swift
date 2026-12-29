@@ -34,14 +34,13 @@ struct DraftControls: View {
                     if model.shownBuild != nil {
                         Button("Apply items only") { model.applyItems() }
                     }
-                    switch model.shownApplyState {
-                    case .applying: ProgressView().controlSize(.small)
-                    case .applied: Text("Applied").foregroundStyle(LeagueTheme.teal)
-                    case .failed(let reason): Text(reason).foregroundStyle(LeagueTheme.gold)
-                    case nil: EmptyView()
-                    }
+                    if model.applyingDraft { ProgressView().controlSize(.small) }
                 }
-                .disabled(model.shownApplyState == .applying)
+                .disabled(model.applyingDraft)
+                if let feedback = model.shownFeedback, let message = feedback.message {
+                    Text(message).foregroundStyle(feedback.succeeded ? LeagueTheme.teal : LeagueTheme.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .padding(12)

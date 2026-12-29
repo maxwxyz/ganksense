@@ -65,9 +65,9 @@ public struct Loadout: Sendable {
 public struct LoadoutResult: Sendable, Equatable {
     public enum Outcome: String, Sendable {
         case applied, noSlot = "no free page", unavailable = "no recommendation"
-        case preserved = "kept your spells", changed = "selection changed"
+        case preserved = "unchanged", changed = "selection changed"
         case conflict = "custom set or collection changed", failed = "client request failed"
-        case unverified = "couldn’t verify"
+        case unverified
     }
     public let runes: Outcome
     public let spells: Outcome
@@ -76,7 +76,40 @@ public struct LoadoutResult: Sendable, Equatable {
     public var succeeded: Bool { runes == .applied && spells == .applied && items == .applied }
     public var message: String {
         if succeeded { return "Runes, spells and items applied" }
+        if runes == .changed && spells == .changed && items == .changed { return "Selection changed · Apply stopped" }
         return "Runes \(runes.rawValue) · Spells \(spells.rawValue) · Items \(items.rawValue)"
+    }
+}
+
+/// Only a verified full loadout can mark the loadout button as applied.
+public enum LoadoutFeedback: Sendable, Equatable {
+    case applyingItems, applyingLoadout, preview
+    case items(LoadoutResult.Outcome?)
+    case loadout(LoadoutResult?)
+
+    public var applying: Bool { self == .applyingItems || self == .applyingLoadout }
+    public var itemsOnly: Bool {
+        switch self {
+        case .applyingItems, .items: true
+        default: false
+        }
+    }
+
+    public var loadoutApplied: Bool {
+        if case .loadout(let result) = self { return result?.succeeded == true }
+        return false
+    }
+
+    public var succeeded: Bool { self == .items(.applied) || loadoutApplied }
+
+    public var message: String? {
+        switch self {
+        case .applyingItems, .applyingLoadout: nil
+        case .preview: "Preview only · No changes made"
+        case .items(.applied): "Items saved"
+        case .items(let outcome): "Items · " + (outcome?.rawValue ?? "Client unavailable")
+        case .loadout(let result): result?.message ?? "Couldn’t reach the client"
+        }
     }
 }
 
@@ -173,11 +206,20 @@ struct ItemSetPlan: Sendable {
 }
 
 extension LCUClient {
+    private func lockedPick(matching selection: ChampSelectInfo) async -> ChampSelectInfo? {
+        guard !Task.isCancelled, let current = try? await champSelect(),
+              current.sameLockedPick(as: selection), !Task.isCancelled else { return nil }
+        return current
+    }
+
     public func applyLoadout(_ request: Loadout) async -> LoadoutResult {
         let selection = request.selection
+        var lostSelection = false
         func stillSelected() async -> ChampSelectInfo? {
-            guard !Task.isCancelled, let current = try? await champSelect(),
-                  current.samePick(as: selection), !Task.isCancelled else { return nil }
+            guard !lostSelection, let current = await lockedPick(matching: selection) else {
+                lostSelection = true
+                return nil
+            }
             request.spellGuard.observe(current.spells)
             return current
         }
@@ -191,6 +233,7 @@ extension LCUClient {
         case .invalidPage: runes = .unavailable
         case .noFreeSlot: runes = .noSlot
         case .failed: runes = .failed
+        case .unverified: runes = .unverified
         case .selectionChanged:
             return LoadoutResult(runes: .changed, spells: .changed, items: .changed)
         }
@@ -210,7 +253,9 @@ extension LCUClient {
 
         let spells = await applySpells()
         let items: LoadoutResult.Outcome
-        if let plan = request.items {
+        if lostSelection {
+            items = .changed
+        } else if let plan = request.items {
             items = await writeItems(plan) { await stillSelected() != nil }
         } else {
             items = .unavailable
@@ -221,8 +266,7 @@ extension LCUClient {
     /// The built-in build works even when no rune recommendation is available.
     public func applyItems(_ request: ItemSetRequest) async -> LoadoutResult.Outcome {
         func stillSelected() async -> Bool {
-            guard !Task.isCancelled, let current = try? await champSelect() else { return false }
-            return !Task.isCancelled && current.samePick(as: request.selection) && current.step == .finish
+            await lockedPick(matching: request.selection) != nil
         }
         guard await stillSelected() else { return .changed }
         return await writeItems(request.plan, stillSelected: stillSelected)
@@ -240,11 +284,11 @@ extension LCUClient {
         }
         guard let before = await read() else { return .failed }
         guard let body = plan.merging(before, accountID: me.accountId) else { return .conflict }
-        if ItemSetPlan.matches(body, before, afterWrite: false) { return .applied }
         guard await stillSelected() else { return .changed }
+        if ItemSetPlan.matches(body, before, afterWrite: false) { return .applied }
         // PUT replaces every set. Never retry a stale snapshot or roll back over newer edits.
         guard let latest = await read(), ItemSetPlan.matches(before, latest, afterWrite: false) else { return .conflict }
-        guard !Task.isCancelled else { return .changed }
+        guard await stillSelected(), !Task.isCancelled else { return .changed }
         guard let (_, code) = try? await send("PUT", path, body: body), (200..<300).contains(code) else { return .failed }
         guard let after = await read(), ItemSetPlan.matches(body, after, afterWrite: true) else { return .unverified }
         return .applied
