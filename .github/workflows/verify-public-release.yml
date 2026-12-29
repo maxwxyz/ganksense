@@ -38,17 +38,26 @@ jobs:
           grep -F "RELEASE_URL=\"https://github.com/$repo/releases/download/$tag/ganksense.zip\"" install.sh
           grep -F "RELEASE_SHA256=\"$(cut -d' ' -f1 ganksense.zip.sha256)\"" install.sh
           [[ "v$(jq -er .version version.json)" == "$tag" ]]
-  mac:
+  intel-install-simulation:
     needs: public
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 6
     steps:
-      - name: Test the README installer and the pinned installer in a temporary home on Apple Silicon
+      - name: Test both downloads and signature checks with the arm64 architecture check simulated on Intel
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$(uname -m)" == arm64 ]]
+          [[ "$(uname -m)" == x86_64 ]]
           root="$(mktemp -d)"
+          # The production app never runs. The real OS, archive and signature tools are used.
+          # Match scripts/test-lifecycle.sh and simulate only the target architecture.
+          mkdir -p "$root/bin"
+          cat > "$root/bin/uname" <<'STUB'
+          #!/bin/bash
+          if [[ "$1" == -m ]]; then echo arm64; else exec /usr/bin/uname "$@"; fi
+          STUB
+          chmod 700 "$root/bin/uname"
+          export PATH="$root/bin:$PATH"
           export HOME="$root/Home" GANKSENSE_NO_OPEN=1
           export GANKSENSE_DIR="$HOME/Applications"
           app="$GANKSENSE_DIR/ganksense.app"
@@ -58,6 +67,7 @@ jobs:
           repo="$GITHUB_REPOSITORY"
           tag=v0.2.1-preview.8
           inspect() {
+            /usr/bin/lipo -verify_arch arm64 "$app/Contents/MacOS/ganksense"
             codesign --verify --deep --strict "$app"
             plist="$app/Contents/Info.plist"
             [[ "$(plutil -extract GankSenseReleaseVersion raw -o - "$plist")" == "${tag#v}" ]]
@@ -68,7 +78,7 @@ jobs:
           echo "bf10018f70f67488f85bbde4ade120a4770329a2e53a1212e627ff8e27e393dc  normal.sh" | shasum -a 256 -c -
           bash < normal.sh
           inspect
-          echo "Verified the public installer on Apple Silicon"
+          echo "Verified the public arm64 download and installer on macOS Intel with simulated uname -m"
           curl -qfsSL --retry 2 "https://github.com/$repo/releases/download/$tag/install.sh" > pinned.sh
           echo "995def83bea9a3c452ca15ca2d9c8567b96fed8a935d4460b5038f5d700f85e6  pinned.sh" | shasum -a 256 -c -
           bash < pinned.sh
