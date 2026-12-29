@@ -43,6 +43,15 @@ public final class Coordinator {
     public private(set) var goldLead: GoldLead?
     public private(set) var tilt: TiltStatus?
     public private(set) var settings = Settings()
+    public private(set) var clientStatus: ConnectionState = .absent
+    public private(set) var liveStatus: ConnectionState = .absent
+    public private(set) var currentMode: String?
+    public var buildStatus: String {
+        if currentMode != nil, snapshot == nil { return "Unsupported mode · " + SetupStatus.displayMode(currentMode) }
+        if baseBuild?.source == .opgg { return "OP.GG · " + (baseBuild?.patch ?? "") }
+        if baseBuild != nil || !settings.useOPGG { return "Built-in builds" }
+        return "OP.GG enabled"
+    }
     /// consecutive most recent non-void games whose goal was achieved (games without a goal are skipped).
     public private(set) var goalStreak = 0
     /// wins/losses of the most recent play session from local records (games < 45 min apart); nil if none.
@@ -212,8 +221,9 @@ public final class Coordinator {
         self.clientRunning = clientRunning
         self.gameRunning = gameRunning
 
-        if clientOpened { beginClientSession() }
+        if clientOpened { clientStatus = .waiting; beginClientSession() }
         if !clientRunning {
+            clientStatus = .absent
             client = nil
             lcuPhase = nil
             if queueStartedAt != nil { queueStartedAt = nil }
@@ -481,6 +491,7 @@ private extension Coordinator {
 
     func startLiveLoop() {
         notRunningStreak = 0
+        liveStatus = .waiting
         liveTask = pollingTask(every: Self.livePollInterval) { await $0.liveTick() }
     }
 
@@ -491,6 +502,8 @@ private extension Coordinator {
     }
 
     func stopLiveLoop() {
+        liveStatus = .absent
+        currentMode = nil
         liveTask?.cancel()
         liveTask = nil
         liveResponding = false
@@ -561,12 +574,14 @@ private extension Coordinator {
         do {
             p = try await client.phase()
         } catch {
+            if !Task.isCancelled { clientStatus = .unavailable }
             // stale credentials / client restarting: rediscover next tick.
             if !Task.isCancelled { stopEvents(); self.client = nil }
             return
         }
         guard !Task.isCancelled, revision == eventRevision else { return }
         listen(client)
+        clientStatus = .connected
         handlePhase(p)
         await handleMatchmaking(p, client: client)
         guard !Task.isCancelled else { return }
@@ -579,15 +594,18 @@ private extension Coordinator {
             let s = try await live.fetch()
             guard !Task.isCancelled else { return }
             handleSnapshot(s)
+            liveStatus = .connected
+            currentMode = s.gameData?.gameMode
         } catch let error as LiveClientError {
             guard !Task.isCancelled else { return }
+            liveStatus = .unavailable
             switch error {
-            case .notReady: handleNotReady()
+            case .notReady: liveStatus = .waiting; handleNotReady()
             case .notRunning: handleNotRunning()
             case .badPayload: break
             }
         } catch {
-            // other transport errors: try again next tick.
+            if !Task.isCancelled { liveStatus = .unavailable }
         }
     }
 }
