@@ -407,6 +407,12 @@ private struct OverlaySettings: View {
                 SettingSwitch(isOn: model.setting(\.showJunglerLine))
             }
             RowDivider()
+            if model.coordinator.settings.showJunglerLine {
+                SettingRow(title: "Highlight lane events", hint: "A gold edge for a fresh takedown involving your lane partner or a river objective on your side. Uses assigned roles and the kill feed.") {
+                    SettingSwitch(isOn: model.setting(\.highlightLaneEvents))
+                }
+                RowDivider()
+            }
             SettingRow(title: "Show while holding Tab",
                        hint: "Reads the Tab key state only while League is in front. Nothing is recorded.") {
                 SettingSwitch(isOn: model.setting(\.showWhileHoldingTab))

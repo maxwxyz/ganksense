@@ -31,6 +31,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var overlayScale: Double
     /// show the informational "enemy jungler last seen" line in the overlay.
     public var showJunglerLine: Bool
+    public var highlightLaneEvents = true
     /// show the overlay for as long as tab is held in game (reads the tab key state only while league is in front).
     public var showWhileHoldingTab: Bool
     /// show the item gold lead card on Tab and while dead.
@@ -109,7 +110,7 @@ public struct Settings: Codable, Sendable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case overlayPreset, riftOrder, aramOrder, companionDisplay
-        case showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
+        case highlightLaneEvents, showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
         case flashSlot
         case pinGoal, riftRails, aramRails
         case goal, goalTargets, goalMinutes, tilt, overlayEnabled, overlayCorner, overlayScale, useOPGG
@@ -143,6 +144,7 @@ public struct Settings: Codable, Sendable, Equatable {
         showJunglerLine = (try? c.decodeIfPresent(Bool.self, forKey: .showJunglerLine)) ?? d.showJunglerLine
         showWhileHoldingTab = (try? c.decodeIfPresent(Bool.self, forKey: .showWhileHoldingTab)) ?? d.showWhileHoldingTab
         showGoldLead = (try? c.decodeIfPresent(Bool.self, forKey: .showGoldLead)) ?? d.showGoldLead
+        highlightLaneEvents = (try? c.decode(Bool.self, forKey: .highlightLaneEvents)) ?? true
         showObjectiveTimers = (try? c.decode(Bool.self, forKey: .showObjectiveTimers)) ?? true
         buffShortcuts = (try? c.decode(Bool.self, forKey: .buffShortcuts)) ?? false
         pickupSeconds = min(180, max(5, (try? c.decode(Int.self, forKey: .pickupSeconds)) ?? d.pickupSeconds))

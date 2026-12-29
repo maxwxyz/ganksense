@@ -395,7 +395,8 @@ public final class Coordinator {
         if old.tilt != s.tilt { evaluateTilt() }
         if old.showJunglerLine != s.showJunglerLine, !s.showJunglerLine { jungler = nil }
         if let game = session, let snapshot {
-            if old.showGoldLead != s.showGoldLead { recompute(game) }
+            if old.showGoldLead != s.showGoldLead || old.highlightLaneEvents != s.highlightLaneEvents ||
+                old.showJunglerLine != s.showJunglerLine { recompute(game) }
             else { buffReadings = game.timers.readings(snapshot, settings: s) }
         }
         if old.goal != s.goal || old.goalTargets != s.goalTargets || old.goalMinutes != s.goalMinutes, let game = session {
@@ -1089,7 +1090,8 @@ private extension Coordinator {
         advisor.inGame(s, env: adviceEnv)
         if let engine { updateBuildOutputs(game, snapshot: s, engine: engine) }
         // independent of the engine; assign only on change so an unchanged line never invalidates observers.
-        let line = settings.showJunglerLine && !s.isHowlingAbyss ? game.jungler.update(s) : nil
+        let line = settings.showJunglerLine && !s.isHowlingAbyss
+            ? game.jungler.update(s, highlight: settings.highlightLaneEvents) : nil
         if line != jungler { jungler = line }
         let lead = settings.showGoldLead ? GoldLead.compute(snapshot: s, catalog: itemCatalog) : nil
         if lead != goldLead { goldLead = lead }

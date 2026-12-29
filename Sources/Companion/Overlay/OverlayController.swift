@@ -23,6 +23,7 @@ final class OverlayController {
     private var lastNextID: Int?
     private var lastSpikeID: String?
     private var lastJunglerKey: String?
+    private var lastLaneEvent: Double?
     private var alertTimers: [OverlayAlert: AlertTimer] = [:]
     private var alertTasks: [OverlayAlert: Task<Void, Never>] = [:]
     private var alertToken = 0
@@ -260,12 +261,16 @@ final class OverlayController {
 
         // a fresh sighting (new place, seen just now) or the jungler's death pops the line; age ticks don't.
         let junglerKey = content.jungler.flatMap(Self.alertKey)
-        if let junglerKey, junglerKey != lastJunglerKey { alert(.jungler, seconds: 4) }
+        let event = content.jungler?.laneEvent
+        let fresh = event != nil && event != lastLaneEvent
+        if let event { lastLaneEvent = event }
+        if let junglerKey, fresh || junglerKey != lastJunglerKey { alert(.jungler, seconds: 4) }
         if content.jungler == nil || junglerKey != nil { lastJunglerKey = junglerKey }
     }
 
     private func resetEdges() {
         lastGoalState = nil
+        lastLaneEvent = nil
         lastNextID = nil; lastSpikeID = nil; lastJunglerKey = nil
         alertTasks.values.forEach { $0.cancel() }
         alertTasks = [:]; alertTimers = [:]

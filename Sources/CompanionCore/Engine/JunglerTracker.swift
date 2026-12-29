@@ -4,18 +4,6 @@
 public struct JunglerStatus: Sendable, Hashable {
     public enum Place: Sendable, Hashable {
         case top, mid, bot, fighting, dragon, baron, topSide
-
-        var phrase: String {
-            switch self {
-            case .top: "top"
-            case .mid: "mid"
-            case .bot: "bot"
-            case .fighting: "fighting"
-            case .dragon: "near Dragon"
-            case .baron: "near Baron"
-            case .topSide: "top side"
-            }
-        }
     }
 
     public enum Age: Sendable, Hashable {
@@ -37,6 +25,8 @@ public struct JunglerStatus: Sendable, Hashable {
 
     public var champion: String
     public var state: State
+    /// Time of a lane-related event, never an inferred location or predicted path.
+    public var laneEvent: Double?
 
     public init(champion: String, state: State) {
         self.champion = champion; self.state = state
@@ -49,7 +39,13 @@ public struct JunglerStatus: Sendable, Hashable {
     public var headline: String {
         switch state {
         case .dead: "\(champion) dead"
-        case .seen(let place, _): "\(champion) seen \(place.phrase)"
+        case .seen(.top, _): "\(champion) vs top laner"
+        case .seen(.mid, _): "\(champion) vs mid laner"
+        case .seen(.bot, _): "\(champion) vs bot lane"
+        case .seen(.dragon, _): "\(champion) · Dragon"
+        case .seen(.baron, _): "\(champion) · Baron"
+        case .seen(.topSide, _): "\(champion) · top objective"
+        case .seen(.fighting, _): "\(champion) · takedown"
         }
     }
 
@@ -63,10 +59,10 @@ public struct JunglerStatus: Sendable, Hashable {
     public var text: String { "\(headline) · \(detail)" }
 }
 
-/// derives `junglerstatus` from each snapshot. stateless (the full event list is in every snapshot), so a new
-/// game just uses a new instance.
+/// Only the quiet highlight has memory, to avoid repeated alerts during a skirmish.
 public struct JunglerTracker: Sendable {
     public static let maxAge: Double = 90
+    private var lastHighlight: Double?
     /// after the laning phase the victim's assigned lane says nothing about where a kill happened.
     static let laningEnd: Double = 840
     static let objectiveEvents: [String: JunglerStatus.Place] = [
@@ -75,7 +71,7 @@ public struct JunglerTracker: Sendable {
 
     public init() {}
 
-    public mutating func update(_ snapshot: LiveGameSnapshot) -> JunglerStatus? {
+    public mutating func update(_ snapshot: LiveGameSnapshot, highlight: Bool = true) -> JunglerStatus? {
         guard let jungler = Self.enemyJungler(in: snapshot) else { return nil }
         let name = jungler.championName
         if jungler.isDead {
@@ -85,7 +81,7 @@ public struct JunglerTracker: Sendable {
         let roster = LiveRoster(snapshot.allPlayers)
         let now = snapshot.gameData?.gameTime ?? 0
 
-        var best: (time: Double, place: JunglerStatus.Place)?
+        var best: (time: Double, place: JunglerStatus.Place, event: GameEvent)?
         for e in snapshot.events {
             guard e.time <= now + 1, now - e.time <= Self.maxAge else { continue }
             // only an event the jungler took part in: a teammate's dragon says nothing about them.
@@ -97,21 +93,41 @@ public struct JunglerTracker: Sendable {
             } else {
                 place = Self.objectiveEvents[e.name]
             }
-            if let place, best.map({ e.time >= $0.time }) ?? true { best = (e.time, place) }
+            if let place, best.map({ e.time >= $0.time }) ?? true { best = (e.time, place, e) }
         }
         guard let best else { return nil }
         let age = max(now - best.time, 0)
         let bucket: JunglerStatus.Age = age < 30 ? .justNow : age < 60 ? .underMinute : .aboutMinute
-        return JunglerStatus(champion: name, state: .seen(best.place, bucket))
+        var status = JunglerStatus(champion: name, state: .seen(best.place, bucket))
+        guard highlight, snapshot.isSummonersRift || snapshot.isPracticeTool,
+              best.time > 0, best.time <= now, age < 6, now < Self.laningEnd,
+              let me = snapshot.me, !me.isDead, let lane = Self.lane(of: me),
+              me.team != .unknown else { return status }
+        let relevant: Bool
+        switch best.place {
+        case .dragon: relevant = lane == .bot || lane == .mid
+        case .topSide: relevant = lane == .top || lane == .mid
+        case .top, .mid, .bot:
+            let victim = roster.resolve(best.event.victim).player
+            relevant = lane == best.place && victim?.team == me.team && victim != me
+        default: relevant = false
+        }
+        if relevant, lastHighlight.map({ $0 == best.time || best.time - $0 >= 20 }) ?? true {
+            lastHighlight = best.time
+            status.laneEvent = best.time
+        }
+        return status
     }
 
     /// enemy with position jungle; else (position unknown) the enemy carrying smite.
     static func enemyJungler(in snapshot: LiveGameSnapshot) -> Player? {
         let enemies = snapshot.enemies
-        if let p = enemies.first(where: { $0.position?.uppercased() == "JUNGLE" }) { return p }
-        return enemies.first { p in
+        let assigned = enemies.filter { $0.position?.uppercased() == "JUNGLE" }
+        if !assigned.isEmpty { return assigned.count == 1 ? assigned.first : nil }
+        let smite = enemies.filter { p in
             (p.position ?? "").isEmpty && p.summonerSpellNames.contains { $0.localizedCaseInsensitiveContains("smite") }
         }
+        return smite.count == 1 ? smite.first : nil
     }
 
     private static func lane(of victim: Player?) -> JunglerStatus.Place? {

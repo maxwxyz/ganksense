@@ -350,33 +350,39 @@ struct SpikeRow: View {
 }
 
 
-/// informational only: a quiet single line, no accent, no label.
+/// Static accent only. No sound, screen flash or pulse.
 struct JunglerRow: View {
     let status: JunglerStatus
     @Environment(\.hudScale) private var k
 
+    private var highlighted: Bool { status.laneEvent != nil }
+    private var tint: Color { highlighted ? LeagueTheme.gold : LeagueTheme.muted }
+
     var body: some View {
         HStack(alignment: .capCenter, spacing: 6 * k) {
-            Image(systemName: status.isDead ? "moon.zzz.fill" : "eye.fill")
+            Image(systemName: highlighted ? "eye.circle.fill" : status.isDead ? "moon.zzz.fill" : "eye.fill")
                 .font(.system(size: 9 * k, weight: .semibold))
-                .foregroundStyle(LeagueTheme.muted)
+                .foregroundStyle(tint)
                 .alignmentGuide(.capCenter) { $0[VerticalAlignment.center] }
             Text(status.headline)
                 .font(LeagueTheme.body(12 * k, .medium))
-                .foregroundStyle(LeagueTheme.muted)
+                .foregroundStyle(tint)
                 .lineLimit(1).minimumScaleFactor(0.85)
                 .capCentered(size: 12 * k, weight: .medium)
             Spacer(minLength: 10 * k)
             // same small tracked caps as "close" / "spike", so the stack reads as one system.
             Text(status.detail)
-                .hudLabel(scale: k, color: LeagueTheme.muted)
+                .hudLabel(scale: k, color: tint)
                 .lineLimit(1)
                 .fixedSize()
                 .capCentered(size: 12 * k, weight: .semibold)
         }
         .padding(.horizontal, 10 * k)
         .padding(.vertical, 10 * k)
-        .leaguePanel(scale: k, accent: LeagueTheme.muted.opacity(0.5))
+        .leaguePanel(scale: k, accent: tint.opacity(highlighted ? 1 : 0.5))
+        .overlay(alignment: .leading) {
+            if highlighted { Capsule().fill(tint).frame(width: 3 * k).padding(.vertical, 5 * k) }
+        }
         .accessibilityElement(children: .combine)
     }
 }
