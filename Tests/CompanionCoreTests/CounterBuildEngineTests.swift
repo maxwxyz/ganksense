@@ -18,6 +18,18 @@ private let build = [0: "Infinity Edge", 1: "Phantom Dancer", 2: "Lord Dominik's
                      4: "Yun Tal Wildarrows"]
 
 @Suite struct FullInventoryTests {
+    @Test func exhaustedOnlineCoreFallsBackToAnUnownedPurchaseWhileDead() throws {
+        let engine = try bundledEngine()
+        var game = try jinx(engine, slots: [0: "Infinity Edge", 1: "Berserker's Greaves"])
+        game.allPlayers[0].isDead = true
+        game.allPlayers.removeLast()
+        let core = game.allPlayers[0].items[0].itemID
+        let short = BaseBuild(champion: "Jinx", role: .adc, starter: [], core: [core], boots: nil,
+                              situational: [], source: .opgg, patch: "test")
+        let buy = try #require(engine.suggest(snapshot: game, base: short, previous: nil))
+        #expect(buy.next.id != core)
+    }
+
     @Test func fiveItemsAndBootsFillTheInventory() throws {
         let engine = try bundledEngine()
         var slots = build

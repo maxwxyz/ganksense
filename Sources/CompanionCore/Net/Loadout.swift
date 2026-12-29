@@ -80,6 +80,11 @@ public struct LoadoutResult: Sendable, Equatable {
     }
 }
 
+public struct ItemSetRequest: Sendable {
+    let selection: ChampSelectInfo
+    let plan: ItemSetPlan
+}
+
 struct ItemSetPlan: Sendable {
     struct Block: Equatable, Sendable {
         let title: String
@@ -99,9 +104,10 @@ struct ItemSetPlan: Sendable {
 
     init?(champion: Int, map: Int, build: BaseBuild, catalog: ItemCatalog) {
         guard champion > 0, [11, 12].contains(map) else { return nil }
+        let abyssMapKnown = map == 12 && catalog.items.values.contains(where: \.onHowlingAbyss)
         func usable(_ id: Int) -> Bool {
             guard id > 0, let item = catalog.item(id), item.inStore, item.purchasable else { return false }
-            return (map != 11 || item.onSummonersRift)
+            return (abyssMapKnown ? item.onHowlingAbyss : item.onSummonersRift)
                 && (item.requiredChampion == nil || item.requiredChampion == build.champion)
         }
         let core = build.core.filter(usable)
@@ -202,28 +208,45 @@ extension LCUClient {
             return await stillSelected()?.spells == spells ? .applied : .unverified
         }
 
-        func applyItems() async -> LoadoutResult.Outcome {
-            guard let plan = request.items else { return .unavailable }
-            struct Summoner: Decodable { let summonerId: Int; let accountId: Int }
-            guard let (user, status) = try? await get("/lol-summoner/v1/current-summoner"),
-                  (200..<300).contains(status), let me = try? JSONDecoder().decode(Summoner.self, from: user),
-                  me.summonerId > 0 else { return .failed }
-            let path = "/lol-item-sets/v1/item-sets/\(me.summonerId)/sets"
-            func read() async -> Data? {
-                guard let (data, status) = try? await get(path), (200..<300).contains(status) else { return nil }
-                return data
-            }
-            guard let before = await read() else { return .failed }
-            guard let body = plan.merging(before, accountID: me.accountId) else { return .conflict }
-            if ItemSetPlan.matches(body, before, afterWrite: false) { return .applied }
-            guard await stillSelected() != nil else { return .changed }
-            // PUT replaces every set. Never retry a stale snapshot or roll back over newer edits.
-            guard let latest = await read(), ItemSetPlan.matches(before, latest, afterWrite: false) else { return .conflict }
-            guard let (_, code) = try? await send("PUT", path, body: body), (200..<300).contains(code) else { return .failed }
-            guard let after = await read(), ItemSetPlan.matches(body, after, afterWrite: true) else { return .unverified }
-            return .applied
-        }
         let spells = await applySpells()
-        return LoadoutResult(runes: runes, spells: spells, items: await applyItems())
+        let items: LoadoutResult.Outcome
+        if let plan = request.items {
+            items = await writeItems(plan) { await stillSelected() != nil }
+        } else {
+            items = .unavailable
+        }
+        return LoadoutResult(runes: runes, spells: spells, items: items)
+    }
+
+    /// The built-in build works even when no rune recommendation is available.
+    public func applyItems(_ request: ItemSetRequest) async -> LoadoutResult.Outcome {
+        func stillSelected() async -> Bool {
+            guard !Task.isCancelled, let current = try? await champSelect() else { return false }
+            return !Task.isCancelled && current.samePick(as: request.selection) && current.step == .finish
+        }
+        guard await stillSelected() else { return .changed }
+        return await writeItems(request.plan, stillSelected: stillSelected)
+    }
+
+    private func writeItems(_ plan: ItemSetPlan, stillSelected: () async -> Bool) async -> LoadoutResult.Outcome {
+        struct Summoner: Decodable { let summonerId: Int; let accountId: Int }
+        guard let (user, status) = try? await get("/lol-summoner/v1/current-summoner"),
+              (200..<300).contains(status), let me = try? JSONDecoder().decode(Summoner.self, from: user),
+              me.summonerId > 0 else { return .failed }
+        let path = "/lol-item-sets/v1/item-sets/\(me.summonerId)/sets"
+        func read() async -> Data? {
+            guard let (data, status) = try? await get(path), (200..<300).contains(status) else { return nil }
+            return data
+        }
+        guard let before = await read() else { return .failed }
+        guard let body = plan.merging(before, accountID: me.accountId) else { return .conflict }
+        if ItemSetPlan.matches(body, before, afterWrite: false) { return .applied }
+        guard await stillSelected() else { return .changed }
+        // PUT replaces every set. Never retry a stale snapshot or roll back over newer edits.
+        guard let latest = await read(), ItemSetPlan.matches(before, latest, afterWrite: false) else { return .conflict }
+        guard !Task.isCancelled else { return .changed }
+        guard let (_, code) = try? await send("PUT", path, body: body), (200..<300).contains(code) else { return .failed }
+        guard let after = await read(), ItemSetPlan.matches(body, after, afterWrite: true) else { return .unverified }
+        return .applied
     }
 }

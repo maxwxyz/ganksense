@@ -96,7 +96,12 @@ public struct CounterBuildEngine: Sendable {
         guard ctx.gameTime > 0 else { return nil }
         if let starter = starterSuggestion(ctx) { return starter }
         let list = ranked(ctx)
-        guard let top = list.first else { return nil }
+        guard let top = list.first else {
+            // A short online build can run out before all six slots are finished.
+            // Re-rank legal template choices once, keeping the same inventory and conflict checks.
+            if base?.source == .opgg { return suggest(snapshot: snapshot, base: nil, previous: previous) }
+            return nil
+        }
 
         var chosen = top
         if let previous, previous.next.id != top.item.id,

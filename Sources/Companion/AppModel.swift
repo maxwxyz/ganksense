@@ -34,7 +34,8 @@ final class AppModel {
         enum State: Equatable { case applying, applied, failed(String) }
         var gameID: Int?
         var champion: String?
-        var page: RunePage
+        var page: RunePage?
+        var build: BaseBuild?
         var state: State
     }
     private(set) var runeApply: RuneApplyStatus?
@@ -164,25 +165,34 @@ final class AppModel {
     }
 
     var shownApplyState: RuneApplyStatus.State? {
-        guard let status = runeApply, status.page == shownRunes, status.champion == coordinator.advisor.myChampionID,
+        guard let status = runeApply, status.page == shownRunes, status.champion == (shownBuild?.champion ?? coordinator.advisor.myChampionID),
               status.gameID == coordinator.champSelectInfo?.gameID else { return nil }
+        if status.state == .applied && status.build != shownBuild { return nil }
         return status.state
     }
 
     var shownBuild: BaseBuild? {
-        guard var build = coordinator.prefetchedBase, build.champion == coordinator.advisor.myChampionID else {
-            return nil
+        coordinator.draftBuild(matchup: preferMatchupRunes && matchupRunes != nil)
+    }
+
+    func applyItems() {
+        guard !champSelectPreview, runeApply?.state != .applying, let lcu, let build = shownBuild,
+              let request = coordinator.itemsForClick(matchup: preferMatchupRunes && matchupRunes != nil) else { return }
+        var status = RuneApplyStatus(gameID: coordinator.champSelectInfo?.gameID, champion: build.champion,
+                                     page: shownRunes, build: build, state: .applying)
+        runeApply = status
+        Task {
+            let result = await lcu.applyItems(request)
+            guard runeApply == status else { return }
+            status.state = result == .applied ? .applied : .failed("Items · " + (result?.rawValue ?? "Client unavailable"))
+            runeApply = status
         }
-        if preferMatchupRunes, matchupRunes != nil, let core = coordinator.advisor.matchup?.coreItemIDs, !core.isEmpty {
-            build.core = core
-        }
-        return build
     }
 
     func applyLoadout() {
         guard let page = shownRunes, runeApply?.state != .applying else { return }
         var status = RuneApplyStatus(gameID: coordinator.champSelectInfo?.gameID, champion: coordinator.advisor.myChampionID,
-                                     page: page, state: .applying)
+                                     page: page, build: shownBuild, state: .applying)
         if champSelectPreview {
             status.state = .applied
             runeApply = status

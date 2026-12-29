@@ -64,6 +64,21 @@ private actor ModeSource: ClientSource, BaseBuildSource, ChampSelectAdviceSource
         #expect(!first.spellGuard.reserve(first.selection.spells))
     }
 
+    @Test func missingOrStaleProviderCoreStillProvidesTheDisplayedSet() async throws {
+        let c = try await start(ModeSource(DraftFixtures.loadout.selection))
+        defer { c.stop() }
+        let build = try #require(c.draftBuild(matchup: false))
+        #expect(build.source == .template && !build.core.isEmpty)
+        let request = try #require(c.loadoutForClick(page: DraftFixtures.loadout.page, matchup: false))
+        #expect(request.items?.blocks.first(where: { $0.title == "Core" })?.ids == build.core)
+        var settings = c.settings
+        settings.useOPGG = false
+        c.updateSettings(settings)
+        let only = try #require(c.itemsForClick(matchup: false))
+        #expect(only.plan.blocks.first(where: { $0.title == "Core" })?.ids == build.core)
+        #expect(c.loadoutForClick(page: DraftFixtures.loadout.page, matchup: false) == nil)
+    }
+
     @Test func benchUsesAbyssAdviceAndPrefetch() async throws {
         let raw = #"{"localPlayerCellId":3,"myTeam":[{"cellId":3,"championId":222}],"benchEnabled":true,"benchChampionIds":[22,22,0]}"#
         var info = try #require(LCUClient.decodeChampSelect(DraftFixtures.data(raw)))

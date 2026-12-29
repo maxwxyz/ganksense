@@ -97,6 +97,22 @@ import Testing
         #expect(DraftStub.snapshot().patch == nil)
     }
 
+    @Test func savingOnlyItemsChecksSelectionAndPreservesAllOtherLoadoutParts() async throws {
+        let request = DraftFixtures.loadout
+        let plan = try #require(request.items)
+        let items = ItemSetRequest(selection: request.selection, plan: plan)
+        let client = DraftFixtures.client()
+        DraftStub.reset(.init())
+        #expect(await client.applyItems(items) == .applied)
+        #expect(DraftStub.snapshot().writes == ["PUT /lol-item-sets/v1/item-sets/99/sets"])
+        DraftStub.reset(.init(losePickAfter: "GET /lol-summoner/v1/current-summoner"))
+        #expect(await client.applyItems(items) == .changed)
+        #expect(DraftStub.snapshot().writes.isEmpty)
+        DraftStub.reset(.init(itemRace: true))
+        #expect(await client.applyItems(items) == .conflict)
+        #expect(DraftStub.snapshot().writes.isEmpty)
+    }
+
     @Test func writesAndVerifiesEachPart() async {
         DraftStub.reset(.init())
         let result = await DraftFixtures.client().applyLoadout(DraftFixtures.loadout)

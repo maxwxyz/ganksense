@@ -69,7 +69,7 @@ struct ChampSelectBanner: View {
         let record = model.personalRecord
         let warnings = advisor.teamWarnings
         VStack(alignment: .leading, spacing: 8) {
-            if model.coordinator.champSelectInfo?.isBlind == true {
+            if model.coordinator.settings.useOPGG, model.coordinator.champSelectInfo?.isBlind == true {
                 BlindRoles(coordinator: model.coordinator)
             }
             HStack(alignment: .top, spacing: 0) {
@@ -80,6 +80,8 @@ struct ChampSelectBanner: View {
                                     ?? advisor.matchup?.coreItems ?? [])
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .layoutPriority(2)
+                } else if let build = model.shownBuild {
+                    ItemSetRow(model: model, build: build)
                 }
                 if let tip = advisor.matchup {
                     if runes != nil { ColumnRule() }
@@ -110,6 +112,31 @@ struct ChampSelectBanner: View {
     }
 }
 
+private struct ItemSetRow: View {
+    let model: AppModel
+    let build: BaseBuild
+
+    var body: some View {
+        let status = model.shownApplyState
+        HStack(spacing: 8) {
+            Text(build.source == .template ? "Built-in" : "OP.GG").leagueLabel(color: LeagueTheme.gold)
+            ForEach(Array(build.core.prefix(5).enumerated()), id: \.offset) { _, id in
+                ItemIcon(url: model.itemIconURL(id), size: 24, frameColor: LeagueTheme.gold)
+                    .help(model.coordinator.itemCatalog?.item(id)?.name ?? "")
+            }
+            Button(status == .applied ? "Items saved" : status == .applying ? "Saving…" : "Apply items") {
+                model.applyItems()
+            }
+            .buttonStyle(SmallLeagueButtonStyle(done: status == .applied))
+            .disabled(status == .applying)
+            .help("Save the ganksense item set. Keeps your runes and spells.")
+            if case let .failed(message) = status {
+                Text(message).font(LeagueTheme.body(11)).foregroundStyle(LeagueTheme.gold).lineLimit(2)
+            }
+        }
+    }
+}
+
 /// one row, about 46 pt: build icons with apply on the left, the lane matchup, my record and the team check on the
 /// right. what doesn't fit is dropped (record text, then items); the chevron opens the full banner.
 private struct SlimBanner: View {
@@ -124,16 +151,18 @@ private struct SlimBanner: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            if model.coordinator.champSelectInfo?.isBlind == true {
+            if model.coordinator.settings.useOPGG, model.coordinator.champSelectInfo?.isBlind == true {
                 BlindRoles(coordinator: model.coordinator, compact: true)
             } else if advisor.isARAM {
                 Text("ARAM").leagueLabel(color: LeagueTheme.gold)
             }
             if let runes = model.shownRunes, let advice = advisor.advice {
                 buildRow(runes: runes, advice: advice)
+            } else if let build = model.shownBuild {
+                ItemSetRow(model: model, build: build)
             }
             Spacer(minLength: 8)
-            if case let .failed(message) = status {
+            if case let .failed(message) = status, model.shownRunes != nil {
                 Text(message).font(LeagueTheme.body(11)).foregroundStyle(LeagueTheme.gold).lineLimit(2).help(message)
             } else {
                 ViewThatFits(in: .horizontal) {
@@ -167,6 +196,7 @@ private struct SlimBanner: View {
             }
             if !core.isEmpty {
                 Divider2(height: 16)
+                if model.shownBuild?.source == .template { Text("Built-in").leagueLabel() }
                 ForEach(Array(core.enumerated()), id: \.offset) { _, id in
                     ItemIcon(url: model.itemIconURL(id), size: 24, frameColor: LeagueTheme.gold)
                 }
@@ -454,6 +484,7 @@ private struct RunesColumn: View {
             }
             if !core.isEmpty {
                 HStack(spacing: 5) {
+                    if model.shownBuild?.source == .template { Text("Built-in").leagueLabel() }
                     ForEach(Array(core.enumerated()), id: \.offset) { i, id in
                         if i > 0 { chevron }
                         ItemIcon(url: model.itemIconURL(id), size: 30, frameColor: LeagueTheme.gold)
