@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Both distributions share the same app and data. Only --purge deletes user data.
+# Only --purge deletes user data. All installations with the same app identity share the data.
 set -euo pipefail
 
 APP="ganksense.app"
@@ -87,7 +87,7 @@ main() {
   if [ "$purge" = 1 ]; then
     purge_data
   else
-    printf 'Kept your settings and game history. Use --purge to erase the data shared by both versions.\n'
+    printf 'Kept your settings and game history. Use --purge to erase shared ganksense data.\n'
   fi
 }
 
