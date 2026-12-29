@@ -88,8 +88,9 @@ public actor OPGGClient: BaseBuildSource {
             activity.enqueue { $0.hit(resource, fallback: false, result: result) }
             return value
         }
+        let generation = DownloadCache.shared.generation
         if let value = await request(resource, tool: tool, arguments: arguments, details: details, decode: decode) {
-            Self.writeCache(value, to: file)
+            Self.writeCache(value, to: file, generation: generation)
             return value
         }
         guard !Task.isCancelled, let value: T = Self.readCache(file) else { return nil }
@@ -109,10 +110,9 @@ public actor OPGGClient: BaseBuildSource {
         return try? JSONDecoder().decode(T.self, from: data)
     }
 
-    static func writeCache(_ build: some Encodable, to file: URL?) {
+    static func writeCache(_ build: some Encodable, to file: URL?, generation: UInt64) {
         guard let file, let data = try? JSONEncoder().encode(build) else { return }
-        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: file, options: .atomic)
+        DownloadCache.shared.write(data, to: file, generation: generation)
     }
 
     /// data dragon id to op.gg upper snake case: an underscore goes before an uppercase letter that
