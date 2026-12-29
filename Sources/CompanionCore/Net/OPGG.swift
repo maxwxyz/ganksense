@@ -39,17 +39,20 @@ public actor OPGGClient: BaseBuildSource {
 
     public func baseBuild(championID: String, role: Role, aram: Bool = false) async -> BaseBuild? {
         let file = cacheFile(championID: championID, name: aram ? "aram" : role.rawValue)
-        if let cached: BaseBuild = Self.readCache(file, maxAge: Self.cacheMaxAge) { return cached }
+        if let cached: BaseBuild = await Self.cached(file, maxAge: Self.cacheMaxAge) { return cached }
         let arguments: [String: Any] = [
             "champion": Self.opggName(championID),
             "position": aram ? Role.mid.rawValue : role.rawValue,
             "game_mode": aram ? "aram" : "ranked",
             "desired_output_fields": Self.desiredFields,
         ]
-        guard let text = await fetchText(tool: "lol_get_champion_analysis", arguments: arguments),
-              let parsed = try? OPGGParser.parse(text),
-              let b = Self.build(from: parsed.root, headers: parsed.headers)
-        else { return Self.readCache(file) }
+        guard let text = await fetchText(tool: "lol_get_champion_analysis", arguments: arguments)
+        else { return await Self.cached(file) }
+        guard let parsed = try? OPGGParser.parse(text),
+              let b = Self.build(from: parsed.root, headers: parsed.headers) else {
+            await ProviderActivity.shared.invalid()
+            return await Self.cached(file)
+        }
         let result = BaseBuild(champion: championID, role: role, starter: b.starter, core: b.core,
                                boots: b.boots, situational: b.situational, source: .opgg, patch: patch)
         Self.writeCache(result, to: file)
@@ -59,14 +62,32 @@ public actor OPGGClient: BaseBuildSource {
     public func augments(championKey: Int) async -> [AramAugment] {
         guard championKey > 0 else { return [] }
         let file = cacheFile(championID: "augments", name: String(championKey))
-        if let cached: [AramAugment] = Self.readCache(file, maxAge: Self.cacheMaxAge) { return cached }
+        if let cached: [AramAugment] = await Self.cached(file, maxAge: Self.cacheMaxAge) { return cached }
         let arguments: [String: Any] = ["champion_id": championKey, "desired_output_fields": Self.augmentFields]
         guard let text = await fetchText(tool: "lol_list_aram_augments", arguments: arguments),
               let parsed = try? OPGGParser.parse(text)
-        else { return Self.readCache(file) ?? [] }
+        else { return await Self.cached(file) ?? [] }
         let list = Self.augments(from: parsed.root, headers: parsed.headers)
         if !list.isEmpty { Self.writeCache(list, to: file) }
         return list
+    }
+
+    /// A fixed champion query bypasses the file cache and checks that item IDs are usable.
+    public func testConnection() async -> Bool {
+        guard let text = await fetchText(tool: "lol_get_champion_analysis", arguments: [
+            "champion": "Jinx", "position": "adc", "game_mode": "ranked", "desired_output_fields": Self.desiredFields
+        ]) else { return false }
+        guard let parsed = try? OPGGParser.parse(text), Self.build(from: parsed.root, headers: parsed.headers) != nil else {
+            await ProviderActivity.shared.invalid()
+            return false
+        }
+        return true
+    }
+
+    static func cached<T: Decodable & Sendable>(_ file: URL?, maxAge: TimeInterval = .infinity) async -> T? {
+        guard let value: T = readCache(file, maxAge: maxAge) else { return nil }
+        await ProviderActivity.shared.cached()
+        return value
     }
 
     /// nil without a file, or when it was written longer than `maxAge` ago.
@@ -222,6 +243,8 @@ public actor OPGGClient: BaseBuildSource {
 
     func fetchText(tool: String, arguments: [String: Any]) async -> String? {
         guard let request = makeRequest(tool: tool, arguments: arguments) else { return nil }
+        guard !Task.isCancelled else { return nil }
+        await ProviderActivity.shared.started()
         let session = self.session
         let timeout = self.timeout
         let result: (Data, URLResponse)? = try? await withThrowingTaskGroup(of: (Data, URLResponse)?.self) { group in
@@ -236,7 +259,10 @@ public actor OPGGClient: BaseBuildSource {
         guard let (data, response) = result,
               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode)
         else {
-            if !Task.isCancelled { await ProviderActivity.shared.record(success: false) }
+            if !Task.isCancelled {
+                let status = (result?.1 as? HTTPURLResponse)?.statusCode
+                await ProviderActivity.shared.record(success: false, status: status)
+            }
             return nil
         }
         let text = Self.extractText(data)

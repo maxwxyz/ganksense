@@ -57,7 +57,7 @@ final class ChampSelectBannerController {
             (model.inChampSelect,
              advisor.advice?.runes != nil || advisor.matchup != nil ||
                  (model.draftStep == .finish && model.shownBuild != nil) ||
-                 (model.coordinator.settings.useOPGG && model.draftStep != .finish) ||
+                 (model.coordinator.champSelectInfo != nil && model.draftStep != .finish) ||
                  !model.coordinator.benchRecords.isEmpty || (model.coordinator.settings.useOPGG &&
                     model.coordinator.champSelectInfo?.isBlind == true && model.coordinator.champSelectInfo?.championKey != nil),
              model.bannerDismissed,

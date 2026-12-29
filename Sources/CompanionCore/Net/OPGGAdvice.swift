@@ -51,17 +51,20 @@ extension OPGGClient: ChampSelectAdviceSource {
 
     private func analysis(championID: String, role: Role, aram: Bool) async -> ChampionAdvice? {
         let file = cacheFile(championID: championID, name: aram ? "aram_advice" : "\(role.rawValue)_advice2")
-        if let cached: ChampionAdvice = Self.readCache(file, maxAge: Self.cacheMaxAge) { return cached }
+        if let cached: ChampionAdvice = await Self.cached(file, maxAge: Self.cacheMaxAge) { return cached }
         let arguments: [String: Any] = [
             "champion": Self.opggName(championID),
             "position": role.rawValue,
             "game_mode": aram ? "aram" : "ranked",
             "desired_output_fields": Self.adviceFields,
         ]
-        guard let text = await fetchText(tool: "lol_get_champion_analysis", arguments: arguments),
-              let parsed = try? OPGGParser.parse(text),
-              let advice = Self.advice(from: parsed.root, headers: parsed.headers)
-        else { return Self.readCache(file) }
+        guard let text = await fetchText(tool: "lol_get_champion_analysis", arguments: arguments)
+        else { return await Self.cached(file) }
+        guard let parsed = try? OPGGParser.parse(text),
+              let advice = Self.advice(from: parsed.root, headers: parsed.headers) else {
+            await ProviderActivity.shared.invalid()
+            return await Self.cached(file)
+        }
         Self.writeCache(advice, to: file)
         return advice
     }
@@ -69,7 +72,7 @@ extension OPGGClient: ChampSelectAdviceSource {
     public func matchupTip(championID: String, championName: String, opponentID: String, opponentName: String,
                            role: Role) async -> MatchupTip? {
         let file = cacheFile(championID: championID, name: "vs3_\(opponentID)_\(role.rawValue)")
-        if let cached: MatchupTip = Self.readCache(file, maxAge: Self.cacheMaxAge) { return cached }
+        if let cached: MatchupTip = await Self.cached(file, maxAge: Self.cacheMaxAge) { return cached }
         let arguments: [String: Any] = [
             "my_champion": Self.opggName(championID),
             "opponent_champion": Self.opggName(opponentID),
@@ -77,7 +80,7 @@ extension OPGGClient: ChampSelectAdviceSource {
         ]
         guard let text = await fetchText(tool: "lol_get_lane_matchup_guide", arguments: arguments),
               let tip = Self.matchupTip(fromJSON: text, mine: championName, opponent: opponentName)
-        else { return Self.readCache(file) }
+        else { return await Self.cached(file) }
         Self.writeCache(tip, to: file)
         return tip
     }

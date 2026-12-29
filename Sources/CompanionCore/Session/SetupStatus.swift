@@ -1,12 +1,29 @@
 import Foundation
 
-/// Reports real network attempts only. Cache hits, URLs, IDs and error payloads never enter diagnostics.
+/// Session totals only. Never retain player data, URLs or response payloads.
 public actor ProviderActivity {
     public static let shared = ProviderActivity()
     public private(set) var lastAnswer: Date?
     public private(set) var failed = false
 
-    func record(success: Bool) {
+    private var requests = 0
+    private var hits = 0
+    private var unusable = 0
+    private var lastHTTP: Int?
+
+    public var summary: String {
+        var line = "\(requests) requests · \(hits) cache hits"
+        if unusable > 0 { line += " · \(unusable) unusable replies" }
+        if failed, let lastHTTP { line += " · HTTP \(lastHTTP)" }
+        return line
+    }
+
+    func started() { requests += 1 }
+    func cached() { hits += 1 }
+    func invalid() { unusable += 1 }
+
+    func record(success: Bool, status: Int? = nil) {
+        lastHTTP = status
         failed = !success
         if success { lastAnswer = Date() }
     }

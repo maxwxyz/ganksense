@@ -69,6 +69,11 @@ struct ChampSelectBanner: View {
         let record = model.personalRecord
         let warnings = advisor.teamWarnings
         VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 12) {
+                Text(model.draftSource).font(.caption).foregroundStyle(LeagueTheme.teal)
+                OpponentPicker(model: model)
+                Button("Companion") { model.openCompanion?() }
+            }.controlSize(.small)
             if model.coordinator.settings.useOPGG, model.coordinator.champSelectInfo?.isBlind == true {
                 BlindRoles(coordinator: model.coordinator)
             }

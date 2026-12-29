@@ -8,6 +8,10 @@ struct SetupStatusView: View {
     @State private var notifications = "Checking"
     @State private var windowFound = false
     @State private var lastAnswer: Date?
+    @State private var totals = ""
+    @State private var testing = false
+    @State private var result: Bool?
+    @State private var test: Task<Void, Never>?
     @State private var failed = false
     @State private var copied = false
 
@@ -58,11 +62,24 @@ struct SetupStatusView: View {
                     .disabled(model.showOverlayPreview == nil || coordinator.phase == .inGame)
             }
             RowDivider()
-            SettingRow(title: "OP.GG") {
-                if !coordinator.settings.useOPGG { Text("Off") }
+            SettingRow(title: "OP.GG", hint: coordinator.settings.useOPGG ? totals + " since launch" : "Off") {
+                if !coordinator.settings.useOPGG {
+                    Button("Use OP.GG") { model.onlineBuilds.wrappedValue = true }
+                        .help("Send champion, role, mode and matchup queries to OP.GG")
+                }
                 else if failed { Text("Request failed · " + coordinator.buildStatus) }
                 else if let lastAnswer { Text("Last reply \(lastAnswer, style: .relative) ago") }
-                else { Text("No requests yet") }
+                else { Text("No network reply yet") }
+            }
+            if coordinator.settings.useOPGG {
+                RowDivider()
+                SettingRow(title: "Check OP.GG", hint: "Tests Jinx ADC items without using the cache or your account.") {
+                    Button(testing ? "Checking…" : "Test OP.GG") { checkProvider() }.disabled(testing || model.isDemo)
+                }
+                if let result {
+                    Text(result ? "Received a usable item build." : "No usable build returned. Check the connection and response details above.")
+                        .font(.caption).padding(10)
+                }
             }
             RowDivider()
             SettingRow(title: "Notifications", hint: notifications) {
@@ -85,7 +102,38 @@ struct SetupStatusView: View {
                 copied = NSPasteboard.general.setString(text, forType: .string)
             }
         }
-        .task { await refresh() }
+        .task {
+            await refresh()
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                await readActivity()
+            }
+        }
+        .onChange(of: coordinator.settings.useOPGG) { _, enabled in
+            if !enabled { test?.cancel(); testing = false; result = nil }
+        }
+        .onDisappear { test?.cancel(); testing = false }
+    }
+
+    private func checkProvider() {
+        guard coordinator.settings.useOPGG, !testing else { return }
+        testing = true
+        result = nil
+        test = Task { @MainActor in
+            let client = OPGGClient(cacheDir: FileManager.default.temporaryDirectory, patch: "unknown")
+            guard !Task.isCancelled, coordinator.settings.useOPGG else { return }
+            let valid = await client.testConnection()
+            guard !Task.isCancelled else { return }
+            result = valid
+            testing = false
+            await readActivity()
+        }
+    }
+
+    private func readActivity() async {
+        totals = await ProviderActivity.shared.summary
+        lastAnswer = await ProviderActivity.shared.lastAnswer
+        failed = await ProviderActivity.shared.failed
     }
 
     private var overlayHint: String {
@@ -110,8 +158,7 @@ struct SetupStatusView: View {
     private func refresh() async {
         copied = false
         windowFound = GameScreen.gameWindowBounds() != nil
-        lastAnswer = await ProviderActivity.shared.lastAnswer
-        failed = await ProviderActivity.shared.failed
+        await readActivity()
         guard Bundle.main.bundleIdentifier != nil else { notifications = "Unavailable"; return }
         let status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         switch status {

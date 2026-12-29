@@ -89,6 +89,14 @@ public final class Coordinator {
     public private(set) var championCatalog: ChampionCatalog?
     /// last champ select pick/role read from the client.
     public private(set) var champSelectInfo: ChampSelectInfo?
+    public private(set) var chosenOpponent: Int?
+
+    public func selectOpponent(_ key: Int?) {
+        guard phase == .client(.champSelect), let info = champSelectInfo, !info.isARAM,
+              key.map({ info.revealedEnemies.contains($0) }) ?? true else { return }
+        chosenOpponent = key
+        handleChampSelect(info)
+    }
     // A provider can finish while the roster is incomplete. Keep the results for this
     // session without publishing stale advice or issuing duplicate requests on recovery.
     private var cachedBuild: BaseBuild?
@@ -117,7 +125,7 @@ public final class Coordinator {
 
     public var pickIdeas: [PickIdea] {
         guard let info = champSelectInfo, info.step == .pick, let catalog = championCatalog else { return [] }
-        let enemy = info.enemyLaner.flatMap { catalog.champion(key: $0)?.name } ?? advisor.enemyName
+        let enemy = (chosenOpponent ?? info.enemyLaner).flatMap { catalog.champion(key: $0)?.name } ?? advisor.enemyName
         return PickIdea.pool(records, info: info, catalog: catalog, opponent: enemy)
     }
 
@@ -342,7 +350,7 @@ public final class Coordinator {
 
     /// Only called from the banner's Apply button. Freeze the displayed pick and recommendations together.
     public func loadoutForClick(page: RunePage, matchup: Bool) -> Loadout? {
-        guard phase == .client(.champSelect), settings.useOPGG, let info = champSelectInfo,
+        guard phase == .client(.champSelect), settings.useOPGG, let info = champSelectInfo, info.step == .finish,
               let key = info.championKey, let champion = championCatalog?.champion(key: key),
               champion.id == advisor.myChampionID, let advice = advisor.advice else { return nil }
         let plan = itemsForClick(matchup: matchup)?.plan
@@ -368,6 +376,29 @@ public final class Coordinator {
 
     @ObservationIgnored private var currentQueue: Int?
     public private(set) var liveComparison: String?
+    public private(set) var livePace: LivePace?
+    public var liveTip: CoachingTip? {
+        guard liveStatus == .connected, let snapshot else { return nil }
+        return CoachingTip.select(snapshot, lead: goldLead, pace: livePace, threat: threat,
+                                  matchup: advisor.matchup, spike: spikeAlerts.first, suggestion: suggestion)
+    }
+    public private(set) var itemQueue = [ItemRef]()
+    public private(set) var itemOptions = [ItemRef]()
+
+    /// A match-local shopping list. Only legal candidates from the current engine can be pinned.
+    public func queueItem(_ id: Int) {
+        guard let item = itemOptions.first(where: { $0.id == id }), itemQueue.count < 6,
+              !itemQueue.contains(item), let game = session, liveStatus == .connected else { return }
+        itemQueue.append(item)
+        recompute(game)
+    }
+
+    public func removeItem(_ id: Int) {
+        guard let game = session else { return }
+        itemQueue.removeAll { $0.id == id }
+        suggestion = nil
+        recompute(game)
+    }
 
     /// Personal comparisons are available while dead, including with the scoreboard open.
     public var personalComparison: String? {
@@ -396,7 +427,7 @@ public final class Coordinator {
         if old.tilt != s.tilt { evaluateTilt() }
         if old.showJunglerLine != s.showJunglerLine, !s.showJunglerLine { jungler = nil }
         if let game = session, let snapshot {
-            if old.showGoldLead != s.showGoldLead || old.highlightLaneEvents != s.highlightLaneEvents ||
+            if old.practiceRates != s.practiceRates || old.showGoldLead != s.showGoldLead || old.highlightLaneEvents != s.highlightLaneEvents ||
                 old.showJunglerLine != s.showJunglerLine { recompute(game) }
             else { buffReadings = game.timers.readings(snapshot, settings: s) }
         }
@@ -654,6 +685,7 @@ private extension Coordinator {
     }
 
     func clearSelection() {
+        chosenOpponent = nil
         currentRunes = nil
         roleTask?.cancel()
         roleTask = nil
@@ -682,12 +714,14 @@ private extension Coordinator {
             clearSelection()
             advisor.reset()
         }
+        if let chosenOpponent, !info.revealedEnemies.contains(chosenOpponent) { self.chosenOpponent = nil }
         if champSelectInfo != info { champSelectInfo = info }
         guard settings.useOPGG, let catalog = championCatalog else { return }
         let bench = info.isARAM ? BenchRecord.records(keys: info.bench, recent: matches ?? [], catalog: catalog) : []
         if benchRecords != bench { benchRecords = bench }
         guard let key = info.championKey, let champion = catalog.champion(key: key) else { return }
         var effective = info
+        if let chosenOpponent { effective.enemyLaner = chosenOpponent }
         if info.isARAM {
             // OP.GG requires a position for ARAM, but ignores it. Never assign this to the player's live role.
             effective.role = .mid
@@ -1074,6 +1108,14 @@ private extension Coordinator {
 
     func recompute(_ game: GameSession) {
         guard let s = snapshot else { return }
+        let confirmed = s.me?.position.flatMap(Role.init(livePosition:))
+        if game.paceRole != confirmed || game.paceQueue != currentQueue {
+            game.paceFetch?.cancel()
+            game.paceFetch = nil
+            game.tierPace = nil
+            game.paceRole = confirmed
+            game.paceQueue = currentQueue
+        }
         if s.isSummonersRift, let queue = currentQueue, queue == 420 || queue == 440,
            let role = s.me?.position.flatMap(Role.init(livePosition:)), let source = client as? PaceSource,
            game.paceFetch == nil {
@@ -1082,7 +1124,7 @@ private extension Coordinator {
                 guard !Task.isCancelled, let self, let game, self.session === game, self.currentQueue == queue else { return }
                 if let result {
                     game.tierPace = result
-                    if let snapshot = self.snapshot { self.liveComparison = Performance.live(snapshot, target: result) }
+                    self.recompute(game)
                 }
             }
         }
@@ -1092,6 +1134,9 @@ private extension Coordinator {
         }
         let comparison = Performance.live(s, target: game.tierPace)
         if liveComparison != comparison { liveComparison = comparison }
+        let pace = LivePace.make(s, queue: currentQueue, tier: game.tierPace, catalog: itemCatalog,
+                                 records: records, rates: settings.practiceRates)
+        if livePace != pace { livePace = pace }
         let readings = game.timers.readings(s, settings: settings)
         if readings != buffReadings { buffReadings = readings }
         advisor.inGame(s, env: adviceEnv)
@@ -1111,7 +1156,16 @@ private extension Coordinator {
                                        gameTime: gameTime, classifier: engine.classifier)
         ensureBaseBuild(game, snapshot: s, engine: engine)
         ensureAugments(game, snapshot: s, engine: engine)
-        suggestion = engine.suggest(snapshot: s, base: game.base, previous: suggestion)
+        let options = engine.ranked(snapshot: s, base: game.base).map { ItemRef($0.item) }
+        if options != itemOptions { itemOptions = options }
+        if let me = s.me {
+            let owned = Set(me.items.map(\.itemID))
+            if itemQueue.contains(where: { owned.contains($0.id) }) {
+                itemQueue.removeAll { owned.contains($0.id) }
+            }
+        }
+        suggestion = engine.suggest(snapshot: s, base: game.base, previous: suggestion,
+                                    queue: itemQueue.map(\.id))
         let alerts = game.spikes.update(s, catalog: engine.catalog)
         game.logSpikes(alerts, at: gameTime)
         enqueueSpikes(alerts)
@@ -1236,6 +1290,9 @@ private extension Coordinator {
         threat = nil
         buffReadings = []
         liveComparison = nil
+        livePace = nil
+        itemQueue = []
+        itemOptions = []
         jungler = nil
         goldLead = nil
         spikeTask?.cancel()

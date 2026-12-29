@@ -23,6 +23,8 @@ final class GameSession {
     var spikeLog: [GameContext.Spike] = []
     var jungler = JunglerTracker()
     var timers = BuffTimers()
+    var paceRole: Role?
+    var paceQueue: Int?
     var paceFetch: Task<Void, Never>?
     var tierPace: TierPace?
     var base: BaseBuild?

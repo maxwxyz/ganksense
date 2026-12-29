@@ -90,7 +90,8 @@ public struct CounterBuildEngine: Sendable {
         return item.isCompleted || (item.into.isEmpty && item.goldTotal >= finishedCostThreshold)
     }
 
-    public func suggest(snapshot: LiveGameSnapshot, base: BaseBuild?, previous: BuildSuggestion?) -> BuildSuggestion? {
+    public func suggest(snapshot: LiveGameSnapshot, base: BaseBuild?, previous: BuildSuggestion?,
+                        queue: [Int] = []) -> BuildSuggestion? {
         guard let ctx = context(snapshot: snapshot, base: base) else { return nil }
         // the loading screen already serves players with a game clock at 0: nothing to buy yet.
         guard ctx.gameTime > 0 else { return nil }
@@ -110,18 +111,20 @@ public struct CounterBuildEngine: Sendable {
             if top.score < threshold { chosen = kept }
         }
 
-        let then = list.first { $0.item.id != chosen.item.id && !conflicts($0, chosen) }
+        let planned = queue.compactMap { id in list.first { $0.item.id == id } }
+        if let first = planned.first { chosen = first }
+        let then = (planned + list).first { $0.item.id != chosen.item.id && !conflicts($0, chosen) }
         let cost = chosen.item.goldTotal
         let credit = ownedCredit(for: chosen.item, owned: ctx.owned)
         let remaining = max(0, cost - credit)
-        let reasons = chips(for: chosen, profile: ctx.profile)
+        let reasons = planned.isEmpty ? chips(for: chosen, profile: ctx.profile) : ["your queue"]
         return BuildSuggestion(
             next: ItemRef(chosen.item),
             reasons: reasons,
             then: then.map { ItemRef($0.item) },
             costRemaining: max(0, remaining - Int(ctx.gold)),
             goldProgress: cost > 0 ? min(1, max(0, Double(credit) + max(0, ctx.gold)) / Double(cost)) : 1,
-            isCounter: !reasons.isEmpty)
+            isCounter: planned.isEmpty && !reasons.isEmpty)
     }
 
     /// gold value of owned items that are already part of `item`'s recipe (each owned copy counts once; an owned

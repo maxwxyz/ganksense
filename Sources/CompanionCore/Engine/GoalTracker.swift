@@ -221,7 +221,7 @@ public struct GoalTracker {
             // potions, wards and elixirs are used up: counting them would make held gold look higher than it is.
             if item?.tags.contains("Consumable") == true { return sum }
             let value = item?.goldTotal ?? it.price ?? 0
-            return sum + Double(value * max(1, it.count))
+            return sum + Double(value) * Double(max(1, it.count))
         }
         return (s.activePlayer?.currentGold ?? 0) + items
     }
