@@ -392,6 +392,7 @@ public final class Coordinator {
     @ObservationIgnored private var currentQueue: Int?
     public private(set) var liveComparison: String?
     public private(set) var livePace: LivePace?
+    public private(set) var paceTimeline: PaceTimeline?
     public var liveTip: CoachingTip? {
         guard liveStatus == .connected, let snapshot else { return nil }
         return CoachingTip.select(snapshot, lead: goldLead, pace: livePace, threat: threat,
@@ -490,6 +491,10 @@ public final class Coordinator {
         reviewLoader.cancel()
         cancelImport()
         records = []
+        if let game = session {
+            game.paceTimelineDirty = true
+            recompute(game)
+        }
         reviewCandidateID = nil
         pendingReview = nil
         persist { store in await store.purgeHistory() }
@@ -1130,16 +1135,26 @@ private extension Coordinator {
             game.tierPace = nil
             game.paceRole = confirmed
             game.paceQueue = currentQueue
+            game.paceTimelineDirty = true
         }
         if s.isSummonersRift, let queue = currentQueue, queue == 420 || queue == 440,
            let role = s.me?.position.flatMap(Role.init(livePosition:)), let source = client as? PaceSource,
            game.paceFetch == nil {
-            game.paceFetch = Task { [weak self, weak game] in
-                let result = await source.nextTierPace(role: role, queue: queue, tier: nil)
-                guard !Task.isCancelled, let self, let game, self.session === game, self.currentQueue == queue else { return }
-                if let result {
-                    game.tierPace = result
-                    self.recompute(game)
+            game.paceFetch = Task { [weak self, weak game, sleep] in
+                for delay in [0, 10, 30] {
+                    if delay > 0 {
+                        do { try await sleep(.seconds(delay)) } catch { return }
+                    }
+                    guard !Task.isCancelled, let self, let game, self.session === game,
+                          self.currentQueue == queue, game.paceRole == role else { return }
+                    let result = await source.nextTierPace(role: role, queue: queue, tier: nil)
+                    guard !Task.isCancelled, self.session === game, self.currentQueue == queue,
+                          game.paceRole == role else { return }
+                    if let result {
+                        game.tierPace = result
+                        self.recompute(game)
+                        return
+                    }
                 }
             }
         }
@@ -1152,6 +1167,11 @@ private extension Coordinator {
         let pace = LivePace.make(s, queue: currentQueue, tier: game.tierPace, catalog: itemCatalog,
                                  records: records, rates: settings.practiceRates)
         if livePace != pace { livePace = pace }
+        if game.paceTimelineDirty || (paceTimeline == nil && !game.paceMinutes.isEmpty) {
+            paceTimeline = PaceTimeline.make(minutes: game.paceMinutes, role: confirmed, queue: currentQueue,
+                                             tier: game.tierPace, history: records)
+            game.paceTimelineDirty = false
+        }
         let readings = game.timers.readings(s, settings: settings)
         if readings != buffReadings { buffReadings = readings }
         advisor.inGame(s, env: adviceEnv)
@@ -1306,6 +1326,7 @@ private extension Coordinator {
         buffReadings = []
         liveComparison = nil
         livePace = nil
+        paceTimeline = nil
         itemQueue = []
         itemOptions = []
         jungler = nil

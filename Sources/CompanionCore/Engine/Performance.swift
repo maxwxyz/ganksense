@@ -79,16 +79,22 @@ public struct Performance: Equatable, Sendable {
         }
         let prior = history.filter { $0.date < record.date && $0.id != record.id && $0.durationSec >= 300 }
         var rows = [Row]()
+        var personalMetrics = [String]()
+        var hasTier = false
         var tips = [(Double, String)]()
         func add(_ name: String, _ amount: Int?, _ rate: Double?, _ key: (Scoreline) -> Int?, _ action: String) {
             guard let amount, (0...1_000_000).contains(amount) else { return }
             let actual = Double(amount) / minutes
             var target = rate
-            if tier == nil {
+            if rate == nil {
                 target = PersonalPace.baseline(prior, champion: record.champion, role: record.role) { game in
-                    guard let score = game.score, let amount = key(score) else { return nil }
+                    guard let score = game.score, let amount = key(score), (0...1_000_000).contains(amount),
+                          record.queueID == nil || game.queueID == record.queueID else { return nil }
                     return Double(amount) * 60 / game.durationSec
                 }?.average
+                if target != nil { personalMetrics.append(name) }
+            } else {
+                hasTier = true
             }
             func display(_ value: Double) -> String { String(format: name == "Gold" ? "%.0f" : "%.2f", value) }
             let gap = target.map { String(format: "%+.1f", (actual - $0) * 10) }
@@ -104,9 +110,15 @@ public struct Performance: Equatable, Sendable {
         add("Gold", score.goldEarned, tier?.gold, { $0.goldEarned }, "Review missed income before your first two purchases.")
         add("CC seconds", score.ccSeconds, tier?.cc, { $0.ccSeconds }, "Check whether your disables overlapped with allied CC.")
         add("Vision", score.vision, tier?.vision, { $0.vision }, "Review ward uptime around objectives.")
-        let hasTargets = rows.contains { $0.target != nil }
-        let reference = tier.map { ($0.sampleSize == nil ? "League client · " : "Solo sample · ") + $0.label } ??
-            (hasTargets ? "Your prior games in this role" : "No comparison data yet")
+        var reference = "No comparison data yet"
+        if hasTier, let tier {
+            reference = (tier.sampleSize == nil ? "League client · " : "Solo sample · ") + tier.label
+            if !personalMetrics.isEmpty {
+                reference += " · Your history for " + personalMetrics.joined(separator: ", ")
+            }
+        } else if !personalMetrics.isEmpty {
+            reference = "Your prior games in this role"
+        }
         let tip = tips.max { $0.0 < $1.0 }?.1
         return Self(reference: reference, rows: rows, tip: tip)
     }

@@ -45,7 +45,7 @@ extension GameRecord {
         return score.deaths == deaths.count
     }
 
-    public var canReview: Bool { !deaths.isEmpty || (!isVoid && score != nil) }
+    public var canReview: Bool { !deaths.isEmpty || (!isVoid && (score != nil || paceMinutes?.isEmpty == false)) }
 }
 
 /// The local player's completed game. The numeric game ID stays in memory during the lookup.

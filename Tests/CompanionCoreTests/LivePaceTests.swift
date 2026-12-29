@@ -39,12 +39,15 @@ private func snapshotForPace() throws -> LiveGameSnapshot {
     }
     let own = try #require(LivePace.make(s, queue: 420, tier: nil, catalog: nil, records: history, rates: [:]))
     #expect(own.title == "Your ADC · 5 games")
-    #expect(own.rows.map(\.target) == [85, 4450])
+    // Keep the live vision reading even without a historical vision target.
+    #expect(own.rows.map(\.target) == [85, 4450, nil])
+    #expect(own.rows.last?.current == 5)
     #expect(own.rows[0].inFive == nil)
     var rates = PracticeRates()
     rates.cs = 7
     let practice = try #require(LivePace.make(s, queue: 420, tier: nil, catalog: nil, records: history, rates: ["adc": rates]))
-    #expect(practice.rows.first?.target == 88)
+    #expect(practice.rows.map(\.target) == [88, 4450, nil])
+    #expect(practice.mixed)
     #expect(practice.title.contains("Practice"))
     s.gameData?.mapNumber = 12
     #expect(LivePace.make(s, queue: nil, tier: nil, catalog: nil, records: history, rates: [:]) == nil)

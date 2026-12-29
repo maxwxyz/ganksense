@@ -202,6 +202,9 @@ private struct CompanionBoard: View {
                     ClientSection(model: model)
                 } else if let snapshot = c.snapshot, c.liveStatus == .connected {
                     live(snapshot)
+                    if let timeline = c.paceTimeline {
+                        PaceChart(timeline: timeline).padding(12).leaguePanel()
+                    }
                     MatchDashboard(model: model, snapshot: snapshot)
                 } else {
                     Text(c.waitingForPlayer ? "Waiting for your champion" : "Waiting for live game data")

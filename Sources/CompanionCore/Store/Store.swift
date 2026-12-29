@@ -187,6 +187,8 @@ public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
     public var note: String?
     /// Own observations keyed by minute. No entry means the local client missed that checkpoint.
     public var checkpoints: [Int: FarmCheckpoint]?
+    /// Local scoreboard samples keyed by whole minute. Missing on older records.
+    public var paceMinutes: [Int: PaceSample]?
     public var score: Scoreline?
     public var queueID: Int?
     public var rank: RankedResult?

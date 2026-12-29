@@ -107,7 +107,7 @@ struct PracticeEditor: View {
                 Stepper(String(format: "%.1f CS/min", cs.wrappedValue), value: cs, in: 0...20, step: 0.5)
                 Stepper("\(gold.wrappedValue) gold/min", value: gold, in: 0...1500, step: 25)
             }
-            Text("Used when the next tier has no data. Set both to zero to use personal checkpoints when available.")
+            Text("Used for each stat missing a next-tier rate. Leave a rate at zero to use your own history when available.")
                 .font(.caption).foregroundStyle(LeagueTheme.muted)
         }
         .padding(12).leaguePanel()

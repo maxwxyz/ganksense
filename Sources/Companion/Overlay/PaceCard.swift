@@ -18,6 +18,7 @@ struct PaceCard: View {
                     Text("Pace")
                     Text("Gap")
                     if expanded { Text("In 5m") }
+                    if pace.mixed { Text("Source") }
                 }
                 .foregroundStyle(LeagueTheme.muted)
                 ForEach(pace.rows, id: \.metric) { row in
@@ -32,6 +33,7 @@ struct PaceCard: View {
                             Text("—")
                         }
                         if expanded { Text(number(row.inFive)) }
+                        if pace.mixed { Text(row.source ?? "—").foregroundStyle(LeagueTheme.muted) }
                     }
                 }
             }
