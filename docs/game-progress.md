@@ -33,7 +33,7 @@ Histories of up to 250 games use the existing records.json. Larger histories use
 
 ## Buffs and objectives
 
-For Summoner’s Rift or Practice Tool, use the buff controls in the menu bar. Optional shortcuts are under **Settings → Overlay → Buff shortcuts**. They do not consume the keys, so avoid conflicts with League key bindings.
+For Summoner’s Rift or Practice Tool, hold **Tab** and click **Red** or **Blue** on the timer card when you see the drop. Click **Taken** after collecting it. The controls use **Click cards to pin** and pass clicks through to League. You can also use the menu bar or the companion overview. Optional shortcuts are under **Settings → Overlay → Buff shortcuts**. They do not consume the keys, so avoid conflicts with League key bindings.
 
 | Mark | Red | Blue | What starts |
 | --- | --- | --- | --- |
@@ -42,7 +42,7 @@ For Summoner’s Rift or Practice Tool, use the buff controls in the menu bar. O
 | Camp | Menu | Menu | Camp respawn only |
 | Clear | Menu | Menu | Clears that color’s marks |
 
-The live feed has no reliable ordinary camp or shared pickup signal. Mark the event when you see it. Use Clear if another player takes the drop. Timers use the in-game clock from the last live update. A held reminder clears on death. You can adjust the default estimates of 60 seconds for pickup, 120 seconds held and 300 seconds for a camp. These are adjustable reminders and can differ by patch or mode.
+The live feed has no reliable ordinary camp or shared pickup signal. Mark the event when you see it. Use Clear if another player takes the drop. Timers use the in-game clock from the last live update. A held reminder clears on death. You can adjust the default estimates of 240 seconds for pickup, 120 seconds held and 300 seconds for a camp. These are adjustable reminders and can differ by patch or mode.
 
 Pickup reminders stay visible in play. Tab, the death screen and the companion window also show held buffs and camp timers. Public objective kills start optional estimates of five minutes for a regular Dragon and six for Elder or Baron. When the feed cannot identify which team has Dragon Soul, a countdown can be omitted. Use League’s minimap for the exact spawn. No timer is saved across matches.
 

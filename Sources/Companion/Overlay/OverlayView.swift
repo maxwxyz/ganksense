@@ -14,6 +14,8 @@ struct OverlayContent: Equatable {
     var spike: SpikeAlert?
     /// quiet enemy-jungler line; coarse by construction (age buckets, 5 s steps) so it rarely changes.
     var jungler: JunglerStatus?
+    var guide: LaneGuide?
+    var pickupDuration: Int?
     /// howling abyss only; empty hides the module.
     var augments: [AramAugment] = []
     /// Item value comparison for Tab and death.
@@ -56,9 +58,10 @@ final class OverlayState {
     var active = false
     /// the whole hud (tab held, dead, preview); otherwise only the running alerts are drawn.
     var full = false
-    var pinGoal = false
-    var pinPace = false
-    var pinTips = false
+    var pinned: Set<OverlayModule> = []
+    var temporaryPin: OverlayModule?
+    @ObservationIgnored var bounds = [OverlayModule: CGRect]()
+    @ObservationIgnored var buffBounds = [Crest: CGRect]()
     var alerts: [OverlayAlert: AlertTimer] = [:]
     /// The current moment allows the item value card.
     var showGold = false
@@ -68,46 +71,40 @@ final class OverlayState {
 
     /// the rows to draw, in order. one keyed list for both modes, so a row that stays (an alert when tab is
     /// pressed or released) keeps its identity and only moves, while the others fade in or out around it.
-    var visibleCards: [OverlayModule] {
+    func available(_ module: OverlayModule) -> Bool {
         let c = content
-        if full {
-            let allowed = moment.modules(preset)
-            return OverlayModule.ordered(order).filter { module in
-                if module == .goal, alerts[.goal] != nil { return c.goal != nil }
-                if module == .spike, alerts[.spike] != nil { return c.spike != nil }
-                if module == .jungler, alerts[.jungler] != nil { return c.jungler != nil }
-                guard allowed.contains(module) else { return false }
-                switch module {
-                case .coaching: return c.tip != nil
-                case .pace: return c.pace != nil
-                case .spells: return !c.spells.isEmpty
-                case .insights: return c.insights != nil
-                case .timers: return !c.timers.isEmpty
-                case .goal: return c.goal != nil
-                case .nextBuy: return c.suggestion != nil
-                case .shopping: return !c.shopping.isEmpty
-                case .augments: return !c.augments.isEmpty
-                case .damage: return c.adShare != nil
-                case .spike: return c.spike != nil
-                case .jungler: return c.jungler != nil
-                case .gold: return showGold && (c.goldLead != nil || c.comparison != nil)
-                }
-            }
+        switch module {
+        case .coaching: return c.tip != nil
+        case .pace: return c.pace != nil
+        case .spells: return !c.spells.isEmpty
+        case .insights: return c.insights != nil
+        case .timers: return !c.timers.isEmpty || (moment == .tab && c.pickupDuration != nil)
+        case .vision: return c.guide != nil
+        case .goal: return c.goal != nil
+        case .nextBuy: return c.suggestion != nil
+        case .shopping: return !c.shopping.isEmpty
+        case .augments: return !c.augments.isEmpty
+        case .damage: return c.adShare != nil
+        case .spike: return c.spike != nil
+        case .jungler: return c.jungler != nil
+        case .gold: return c.goldLead != nil || c.comparison != nil
         }
-        var rows: [OverlayModule] = alerts.sorted { $0.value.token < $1.value.token }.compactMap { kind, _ in
-            switch kind {
-            case .goal: c.goal == nil ? nil : .goal
-            case .nextBuy: c.suggestion == nil ? nil : .nextBuy
-            case .spike: c.spike == nil ? nil : .spike
-            case .jungler: c.jungler == nil ? nil : .jungler
-            }
-        }
-        if pinTips, c.tip != nil { rows.append(.coaching) }
-        if pinPace, c.pace != nil { rows.insert(.pace, at: 0) }
-        if pinGoal, c.goal != nil, !rows.contains(.goal) { rows.insert(.goal, at: 0) }
-        if c.timers.contains(where: \.pickup) { rows.insert(.timers, at: 0) }
-        return rows
     }
+
+    var visibleCards: [OverlayModule] {
+        var allowed = full ? moment.modules(preset) : []
+        if !showGold { allowed.remove(.gold) }
+        allowed.formUnion(pinned)
+        if let temporaryPin { allowed.insert(temporaryPin) }
+        if alerts[.goal] != nil { allowed.insert(.goal) }
+        if alerts[.spike] != nil { allowed.insert(.spike) }
+        if alerts[.jungler] != nil { allowed.insert(.jungler) }
+        if !full && alerts[.nextBuy] != nil { allowed.insert(.nextBuy) }
+        if content.guide?.notes.isEmpty == false { allowed.insert(.vision) }
+        if content.timers.contains(where: \.pickup) { allowed.insert(.timers) }
+        return OverlayModule.ordered(order).filter { allowed.contains($0) && available($0) }
+    }
+
 }
 
 /// the league-style hud stack: goal badge · next buy · augments (aram) · enemy damage · spike row · jungler line ·
@@ -134,6 +131,15 @@ struct OverlayView: View {
                     // resolve the row's geometry as one unit: otherwise each text and image animates its own
                     // frame when the row moves, and the titles trail behind the card.
                     .geometryGroup()
+                    .overlay(alignment: .topTrailing) {
+                        if state.temporaryPin == module {
+                            Image(systemName: "pin.fill").foregroundStyle(LeagueTheme.gold)
+                                .font(.system(size: 11 * k)).offset(x: 4 * k, y: -4 * k)
+                        }
+                    }
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("hud-panel")) } action: { rect in
+                        state.bounds[module] = rect
+                    }
                     .transition(transition(k))
             }
             if !opposite, state.full, let end = state.previewEndsAt {
@@ -151,6 +157,7 @@ struct OverlayView: View {
         // the layer spans the whole panel, not the stack: while the stack grows, its animated bounds would
         // otherwise clip a row sliding in.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment)
+        .coordinateSpace(name: "hud-panel")
         .drawingGroup()
         .overlayPreferenceValue(CountdownSpots.self) { spots in
             GeometryReader { proxy in
@@ -171,6 +178,8 @@ struct OverlayView: View {
     @ViewBuilder
     private func row(_ module: Module, _ c: OverlayContent) -> some View {
         switch module {
+        case .vision:
+            if let guide = c.guide { LaneGuideCard(guide: guide) }
         case .coaching:
             if let tip = c.tip { CoachingCard(tip: tip) }
         case .pace:
@@ -178,7 +187,26 @@ struct OverlayView: View {
         case .spells:
             SpellLoadouts(players: c.spells)
         case .timers:
-            BuffTimerCard(readings: state.full ? c.timers : c.timers.filter(\.pickup))
+            VStack(spacing: 4 * stack.scale) {
+                if state.moment == .tab, let duration = c.pickupDuration {
+                    HStack(spacing: 6 * stack.scale) {
+                        ForEach(Crest.allCases, id: \.self) { crest in
+                            let dropped = c.timers.contains { $0.pickup && $0.label.hasPrefix(crest.rawValue) }
+                            let clock = String(format: "%d:%02d", duration / 60, duration % 60)
+                            Text(crest.rawValue + (dropped ? " · Taken" : " + " + clock))
+                                .font(LeagueTheme.body(12 * stack.scale, .semibold))
+                                .foregroundStyle(crest == .red ? LeagueTheme.red : LeagueTheme.teal)
+                                .frame(maxWidth: .infinity)
+                                .padding(7 * stack.scale)
+                                .leaguePanel(scale: stack.scale)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("hud-panel")) } action: { rect in
+                                    state.buffBounds[crest] = rect
+                                }
+                        }
+                    }
+                }
+                if !c.timers.isEmpty { BuffTimerCard(readings: c.timers) }
+            }
         case .insights:
             if let insights = c.insights {
                 MatchInsightsCard(insights: insights, comparison: c.liveComparison, shopping: state.moment == .shop)

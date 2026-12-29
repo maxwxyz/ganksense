@@ -26,7 +26,7 @@ final class CompanionDisplayController {
             w.title = "GankSense"
             w.styleMask = [.titled, .closable, .resizable, .miniaturizable]
             w.contentMinSize = NSSize(width: 640, height: 420)
-            w.setContentSize(NSSize(width: 920, height: 770))
+            w.setContentSize(NSSize(width: 960, height: 490))
             w.isReleasedWhenClosed = false
             w.center()
             manualWindow = w
@@ -134,10 +134,12 @@ final class CompanionDisplayController {
             return
         }
         let panel = window ?? makePanel()
-        if panel.isVisible, panel.screen?.companionID == id { return }
+
         let area = target.visibleFrame.insetBy(dx: 12, dy: 12)
-        let width = min(area.width, 860)
-        let height = min(area.height, 720)
+        let width = min(area.width, c.tft.active ? 860 : 980)
+        let height = min(area.height, c.tft.active ? 720 : 490)
+        if panel.isVisible, panel.screen?.companionID == id,
+           panel.frame.width == width && panel.frame.height == height { return }
         guard width >= 600, height >= 360 else {
             panel.orderOut(nil)
             model.overlayDiagnostics.record(.second, "Display area too small")
@@ -175,6 +177,9 @@ private struct CompanionBoard: View {
     let close: (() -> Void)?
     private var c: Coordinator { model.coordinator }
 
+    @State private var details = false
+    private var isLive: Bool { c.phase == .inGame || c.phase == .client(.champSelect) }
+
     private var caption: String {
         if c.tft.active { return "Teamfight Tactics" }
         switch c.phase {
@@ -192,6 +197,13 @@ private struct CompanionBoard: View {
             HStack(spacing: 12) {
                 Text("GANKSENSE").leagueLabel(color: LeagueTheme.gold, size: 15)
                 Text(caption).font(.headline)
+                if !c.tft.active && isLive {
+                    Picker("View", selection: $details) {
+                        Text("Overview").tag(false)
+                        Text("Details").tag(true)
+                    }
+                    .labelsHidden().pickerStyle(.segmented).frame(width: 176)
+                }
                 Spacer()
                 if c.liveStatus == .connected, let time = c.snapshot?.gameData?.gameTime, (0...86400).contains(time) {
                     Text(String(format: "%d:%02d", Int(time) / 60, Int(time) % 60))
@@ -202,10 +214,12 @@ private struct CompanionBoard: View {
                         .buttonStyle(.plain).help("Hide for this match")
                 }
             }
-            .padding(18)
+            .padding(.horizontal, 16).padding(.vertical, 10)
             Divider()
             if c.tft.active {
                 TFTWorkspace(model: model)
+            } else if isLive && !details {
+                overview
             } else {
                 league
             }
@@ -213,6 +227,94 @@ private struct CompanionBoard: View {
         .background(LeagueTheme.navyDeep)
         .foregroundStyle(LeagueTheme.text)
         .environment(\.colorScheme, .dark)
+        .onChange(of: c.phase) { details = false }
+    }
+
+    /// Keep a predictable reading order and fit the whole overview without scrolling.
+    private var overview: some View {
+        GeometryReader { proxy in
+            let scale = min(proxy.size.width / 936, proxy.size.height / 410, 1.15)
+            Group {
+                if c.phase == .client(.champSelect) {
+                    HStack(alignment: .top, spacing: 16) {
+                        DraftControls(model: model).frame(width: 470)
+                        VStack(alignment: .leading, spacing: 10) {
+                            if model.draftStep != .finish {
+                                DraftBanner(model: model, width: 410, slim: true)
+                            }
+                            if let build = model.shownBuild {
+                                Text(build.champion).font(.title2.bold())
+                                items(Array(build.starter.prefix(2)), title: "Start")
+                                items(Array(build.core.prefix(4)), title: "Core")
+                            }
+                            if let tip = c.advisor.matchup?.tip { Text(tip).lineLimit(3) }
+                        }.frame(width: 420, alignment: .leading)
+                    }
+                } else if let snapshot = c.snapshot, c.liveStatus == .connected {
+                    compactGame(snapshot)
+                } else {
+                    Text(c.loadingPlan ?? "Waiting for live game data")
+                }
+            }
+            .frame(width: 936, height: 410, alignment: .top)
+            .environment(\.hudScale, 1)
+            .scaleEffect(scale)
+            .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+        }.padding(10)
+    }
+
+    private func compactGame(_ snapshot: LiveGameSnapshot) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                if let info = MatchInsights(snapshot) {
+                    MatchInsightsCard(insights: info, comparison: c.liveComparison)
+                }
+                if let pace = c.livePace { PaceCard(pace: pace) }
+                if let lead = c.goldLead { GoldLeadCard(lead: lead) }
+            }.frame(width: 298)
+            VStack(alignment: .leading, spacing: 8) {
+                if let buy = c.suggestion {
+                    NextBuyCard(suggestion: buy, iconURL: model.itemIconURL(buy.next.id),
+                                thenIconURL: buy.then.flatMap { model.itemIconURL($0.id) })
+                } else {
+                    Text(c.buildStatus).foregroundStyle(LeagueTheme.gold)
+                }
+                if let jungler = c.jungler { JunglerRow(status: jungler) }
+                if !snapshot.isHowlingAbyss {
+                    HStack {
+                        ForEach(Crest.allCases, id: \.self) { crest in
+                            let dropped = c.buffReadings.first { $0.pickup && $0.label.hasPrefix(crest.rawValue) }
+                            Button(crest.rawValue + (dropped.map { " " + $0.clock + " · Taken" } ?? " · Drop")) {
+                                c.markBuff(crest, dropped == nil ? .dropped : .collected)
+                            }
+                            .disabled(dropped != nil && snapshot.localPlayerDead)
+                        }
+                    }.controlSize(.small)
+                    ForEach(Array(c.buffReadings.filter { !$0.pickup }.prefix(4)), id: \.label) { timer in
+                        HStack { Text(timer.label); Spacer(); Text(timer.clock).monospacedDigit() }.font(.caption)
+                    }
+                } else if !c.augments.isEmpty {
+                    AugmentsCard(augments: c.augments)
+                }
+            }.frame(width: 298)
+            VStack(alignment: .leading, spacing: 8) {
+                if let guide = c.laneGuide { LaneGuideCard(guide: guide) }
+                if !snapshot.isHowlingAbyss {
+                    HStack {
+                        Text("Enemy JG").font(.caption)
+                        ForEach([LaneMark.top, .mid, .bot], id: \.rawValue) { lane in
+                            Button(lane.rawValue) { c.markLane(lane) }
+                        }
+                    }.controlSize(.small)
+                    HStack {
+                        Button("Missing / back") { c.markLane(.missing) }
+                        Button("Ward") { c.markLane(.ward) }
+                        Button("Clear") { c.markLane(.clear) }
+                    }.controlSize(.small)
+                }
+                if let tip = c.liveTip { CoachingCard(tip: tip) }
+            }.frame(width: 312)
+        }
     }
 
     private var league: some View {
