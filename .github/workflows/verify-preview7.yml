@@ -139,6 +139,19 @@ jobs:
                                         timeline.series.contains(where: { $0.metric == .cs && !$0.actual.isEmpty }),
                                         !model.overlayDiagnostics.report.isEmpty else { fatalError("Missing timeline or overlay report") }
                                   print("Verified minute data, Settings, both companion windows and the offline TFT roster")
+                              let symbols = TFTRecipeBook.all.map(\.name) + TFTComponent.allCases.map(\.name)
+                              let unknown = symbols.filter { NSImage(systemSymbolName: TFTItemArt.symbol($0), accessibilityDescription: nil) == nil }
+                              print("TFT item symbols unavailable: \(unknown)")
+                              let grid = NSHostingView(rootView: TFTCraftingGrid(selectedID: .constant("Infinity Edge"))
+                                  .frame(width: 720, height: 565).background(Color(nsColor: .windowBackgroundColor)))
+                              let library = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 720, height: 565),
+                                                    styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+                              library.contentView = grid
+                              library.orderFrontRegardless()
+                              try? await Task.sleep(for: .milliseconds(260))
+                              captureHUD(library, as: "TFTGrid")
+                              library.orderOut(nil)
+                              print("Verified TFT crafting grid with \(symbols.count) item and component labels")
                               checkedWindows = true
                           }
                           if !checkedShop, time >= 480, time <= 750, state.content.suggestion != nil {
@@ -312,6 +325,7 @@ jobs:
             GankSense.png
             Teams.png
             QuickSettings.png
+            TFTGrid.png
             DeathRight.png
             DeathLeft.png
             Teamfight Tactics.png
