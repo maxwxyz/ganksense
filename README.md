@@ -40,10 +40,12 @@ Open the **display icon** in the menu bar popover for a resizable companion wind
 
 **During the game**
 
-The overlay is hidden by default. It appears when something important happens, while you are dead, when you press **P**, or while you hold **Tab**.
+Pinned cards stay visible while League has focus. Both sides use one size. Death, **P** and **Tab** bring up additional cards. Automatic layout keeps the jungler on the right.
+
+- **In-game settings** open and close with **Option + Command + comma**. Use **Restore HUD** to bring back the pinned cards without leaving the match. The [shortcut guide](docs/companion-comparison.md) covers keyboard controls and the manual shopping view.
 
 - **Always visible** under **Settings → Overlay → Arrange overlay** lets you pin cards independently of Tab. The suggested pins are play style and vision, the next item and the enemy jungle line. The line stays visible even when the location is unknown. Click one visible card to keep it until you click again or its data disappears. Clicks pass through to League. Disable **Click cards to pin** to stop checking the left mouse button.
-- **[Play style and vision](docs/role-overlays.md)** considers your role, health, levels, item lead and respawns. Support gets ward priorities and an ally to protect or a possible trade target. Check the actual map and cooldowns. Low health with Zhonya’s Hourglass in inventory can show its slot. Only you can activate it.
+- **[Play style and vision](docs/role-overlays.md)** considers your role, health, levels, item lead and respawns. Support gets ward timing, Control Ward buying and placement tips, and an ally to protect or a possible trade target. Check the actual map and cooldowns. Low health with Zhonya’s Hourglass in inventory can show its slot. Only you can activate it.
 - **Lane shortcuts** are optional. While playing, hold Option and press 5, 6 or 7 to mark a jungler sighting top, mid or bot. Option + S marks a missing opponent and reminds you after five seconds. Press it again on return. Option + H marks an enemy ward for a short reminder. Option + 0 clears your marks. Send any pings yourself. League can still act on these shortcuts. No player coordinates, ward visibility or lane departures are available in the live feed. Objective and takedown timestamps describe participation, never proximity.
 - **Game display** under **Settings → Overlay** follows League automatically. Choose your game monitor there if full-screen mode hides its window. Use **Settings → Status → Death** or **Shop** outside a game to check placement.
 - **Shop** shows available gold and purchase guidance. Press **P** again or **Escape** to dismiss the shopping view. It times out after 20 seconds. League does not report shop visibility, so opening it with a mouse or a remapped key can be missed. While dead, the respawn view stays up independently. Disable **Show shopping tips on P** in Overlay settings to opt out.
@@ -142,8 +144,8 @@ ganksense only uses Riot's official local APIs and public static data. It does n
 
 ganksense needs no macOS permissions. It does not ask for Input Monitoring, Screen Recording or Accessibility. It may ask to send notifications, which is optional.
 
-- During a supported game with League in front, the HUD and companion share a Tab and modifier check when enabled. When enabled, card pinning checks the pointer and left button over the HUD, and lane shortcuts check Option plus 5–7, S, H or 0. The shop shortcut checks P, Escape and Enter to handle toggling, dismissal and chat. Optional buff shortcuts also check the number keys 1–4 while Option is held. No keystrokes are stored or sent to the game.
-- To place the overlay and the champ select banner, it reads only the position of the League windows, never their contents or titles.
+- During a supported game with League in front, the HUD and companion share a Tab and modifier check when enabled. When enabled, card pinning checks the pointer and left button over the HUD, and lane shortcuts check Option plus 5–7, S, H or 0. The shop shortcut checks P, Escape and Enter to handle toggling, dismissal and chat. Optional buff shortcuts also check the number keys 1–4 while Option is held. In-game settings check Option + Command + comma and, while open, the same modifiers plus 1–4. No keystrokes are stored or sent to the game.
+- To place the overlay and the champ select banner, it checks window bounds and stacking order for League and GankSense. It uses no screen images or window titles.
 
 ## Legal
 
