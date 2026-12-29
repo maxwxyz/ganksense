@@ -20,7 +20,7 @@ Type names separated by commas or add them from **Set data**. Enter repeats for 
 
 **Set data** starts with a bundled reference. Search for champions by trait, role or name. Use **Add to** to choose a destination. Add items to offers or augments to the list of choices.
 
-**Refresh** requests public English data from [CommunityDragon](https://raw.communitydragon.org/latest/cdragon/tft/en_us.json). **Daily until quit** refreshes immediately and every 24 hours while enabled for this launch. Both are optional. No game inputs are sent. If the request fails or the tables are incomplete, the planner returns to the bundled data. Check the set and date against your client. Level routes, spending assumptions and strategic examples are illustrative and can become outdated. See [data coverage and sources](tft-planning.md).
+**Refresh** requests public English data from [CommunityDragon](https://raw.communitydragon.org/latest/cdragon/tft/en_us.json). **Daily until quit** refreshes immediately and every 24 hours while enabled for this launch. Both are optional. No game inputs are sent. If the request fails or the tables are incomplete, the planner keeps the most recent validated download, including across launches. The bundled snapshot is the fallback when no usable cache exists. Check the set and date against your client. Level routes, spending assumptions and strategic examples are illustrative and can become outdated. See [data coverage and sources](tft-planning.md).
 
 **Library** always uses its offline snapshot. Search an item or a pair such as `Bow + Tear`, or use the crafting grid. It covers 36 standard recipes and three Tactician items for Set 19, patch 19.2. Set-specific emblems are excluded.
 

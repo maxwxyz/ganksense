@@ -17,7 +17,7 @@ final class AppModel {
     /// the settings overlay preview closes at this time (nil: not running).
     var overlayPreviewEndsAt: Date?
 
-    let tftReference = TFTReference()
+    let tftReference: TFTReference
     @ObservationIgnored var openTFT: (() -> Void)?
 
     /// opens the settings window (set by app delegate). the popover is hosted by appkit, outside any swiftui
@@ -243,6 +243,7 @@ final class AppModel {
             ?? FileManager.default.temporaryDirectory).appendingPathComponent(AppInfo.name, isDirectory: true)
         dataDragon = DataDragon(cacheDir: caches.appendingPathComponent("ddragon", isDirectory: true))
         isDemo = arguments.contains("--demo")
+        tftReference = TFTReference(cacheDirectory: isDemo ? nil : caches)
         availableUpdate = Self.previewUpdate(arguments)
         notifier = Notifier(enabled: !isDemo)
 
@@ -290,6 +291,7 @@ final class AppModel {
             ?? FileManager.default.temporaryDirectory).appendingPathComponent(AppInfo.name, isDirectory: true)
         dataDragon = DataDragon(cacheDir: caches.appendingPathComponent("ddragon", isDirectory: true))
         isDemo = false
+        tftReference = TFTReference()
         availableUpdate = Self.previewUpdate(ProcessInfo.processInfo.arguments)
         notifier = Notifier(enabled: false)
         coordinator = previewCoordinator
@@ -364,6 +366,7 @@ final class AppModel {
 
     func deleteAllData() async -> Bool {
         closeReview?()
+        tftReference.forgetDownloads()
         coordinator.purgeHistory()
         await coordinator.flushPersistence()
         let fm = FileManager.default
