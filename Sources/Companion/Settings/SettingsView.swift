@@ -34,7 +34,7 @@ struct SettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             Picker("Settings section", selection: tabBinding) {
-                ForEach(SettingsTab.allCases, id: \.self) { Text($0.title).tag($0) }
+                ForEach(SettingsTab.allCases, id: \.self) { Text(LocalizedStringKey($0.title)).tag($0) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -147,7 +147,7 @@ struct SettingsSection<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsMetrics.labelGap) {
             if let header {
-                Text(header)
+                Text(LocalizedStringKey(header))
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, SettingsMetrics.rowInset)
@@ -186,10 +186,11 @@ struct SettingRow<Control: View>: View {
             HStack(spacing: 8) {
                 Text(LocalizedStringKey(title))
                 Spacer(minLength: 4)
-                control.environment(\.settingTitle, title).accessibilityLabel(title)
+                control.environment(\.settingTitle, NSLocalizedString(title, comment:""))
+                    .accessibilityLabel(Text(LocalizedStringKey(title)))
             }
             if let hint {
-                Text(hint).font(.caption).foregroundStyle(.secondary)
+                Text(LocalizedStringKey(hint)).font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -324,7 +325,7 @@ private struct GeneralSettings: View {
 
     private var privacy: some View {
         SettingsSection(header: "Privacy") {
-            Text("Your Mac stores settings, notes and game history, including goals, scores, rank, minute-by-minute CS, estimated gold and vision, lane differences, deaths and locations, teams, spells and game events. These stay on this Mac. Downloads include Riot data, optional OP.GG builds, optional public TFT set data from CommunityDragon and the optional GitHub release check.")
+            Text("Your Mac stores settings, notes and game history, including goals, scores, rank, minute-by-minute CS, estimated gold and vision, lane differences, deaths and locations, teams, spells and game events. TFT finishes include your placement, board, items and selected comp. These stay on this Mac. Downloads include Riot data, optional OP.GG builds and TFT comps, optional public TFT set data from CommunityDragon and the optional GitHub release check.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -366,7 +367,7 @@ private struct GeneralSettings: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This deletes your game history (every recorded game, including notes, scores, deaths, goals, teams and events) and downloaded caches (item and champion data, build suggestions and public TFT set data). Your settings are kept. This cannot be undone.")
+            Text("This deletes your game history (every recorded game, including notes, scores, deaths, goals, teams, events and TFT results) and downloaded caches (item and champion data, build suggestions and public TFT set data). Your settings are kept. This cannot be undone.")
         }
     }
 
@@ -573,7 +574,7 @@ private struct OverlaySettings: View {
             RowDivider()
             SettingRow(title: "Content") {
                 Picker("Content", selection: model.setting(\.overlayPreset)) {
-                    ForEach(OverlayPreset.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+                    ForEach(OverlayPreset.allCases, id: \.self) { Text(LocalizedStringKey($0.rawValue.capitalized)).tag($0) }
                 }.labelsHidden()
             }
             RowDivider()
@@ -589,7 +590,7 @@ private struct OverlaySettings: View {
             SettingRow(title: "Main position") {
                 Picker("Main position", selection: model.setting(\.overlayCorner)) {
                     ForEach(OverlayAnchor.allCases, id: \.self) { anchor in
-                        Text(Self.title(anchor)).tag(anchor)
+                        Text(LocalizedStringKey(Self.title(anchor))).tag(anchor)
                     }
                 }
                 .labelsHidden()
@@ -847,7 +848,7 @@ struct CardOrder: View {
             }
             .help("Toggle visibility without Tab")
             .accessibilityLabel("Keep \(card.title) visible")
-            Text(card.title).lineLimit(1).minimumScaleFactor(0.8)
+            Text(LocalizedStringKey(card.title)).lineLimit(1).minimumScaleFactor(0.8)
             Spacer(minLength: 4)
             Picker("Position of \(card.title)", selection: placement(for: card)) {
                 Text(card.automaticRail(anchor: model.coordinator.settings.overlayCorner) == .main
@@ -893,7 +894,7 @@ private struct HUDKeysEditor: View {
                 .font(.callout).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             ForEach(HUDKeys.all.indices, id: \.self) { i in
                 let key = HUDKeys.all[i]
-                Picker((i < 2 ? "" : "⌥ ") + key.name, selection: selection(key)) {
+                Picker((i < 2 ? "" : "⌥ ") + NSLocalizedString(key.name, comment:""), selection: selection(key)) {
                     ForEach(HUDKeys.keys.indices, id: \.self) { j in
                         Text(HUDKeys.keys[j].name).tag(HUDKeys.keys[j].code)
                     }
@@ -934,13 +935,13 @@ private struct MomentGrid: View {
             Grid(horizontalSpacing: 8, verticalSpacing: 6) {
                 GridRow {
                     Text("Card").gridColumnAlignment(.leading)
-                    ForEach(labels,id:\.self) { Text($0) }
+                    ForEach(labels,id:\.self) { Text(LocalizedStringKey($0)) }
                 }.font(.caption)
                 ForEach(OverlayModule.allCases, id:\.self) { card in
                     GridRow {
-                        Text(card.title).font(.callout)
+                        Text(LocalizedStringKey(card.title)).font(.callout)
                         ForEach(moments.indices,id:\.self) { i in
-                            Toggle(card.title + " · " + labels[i], isOn: selection(card,moments[i]))
+                            Toggle(NSLocalizedString(card.title,comment:"") + " · " + NSLocalizedString(labels[i],comment:""), isOn: selection(card,moments[i]))
                                 .labelsHidden().toggleStyle(.checkbox)
                         }
                     }
