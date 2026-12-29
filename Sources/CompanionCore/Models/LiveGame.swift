@@ -140,8 +140,10 @@ public struct Player: Decodable, Sendable, Equatable {
     public var items: [PlayerItem]
     public var runes: Runes?
     public var scores: Scores
-    /// The live API can briefly omit scores during reconnects. A missing CS is different from zero.
+    /// Keep omitted inventory and score fields distinct from a real empty inventory or zero.
+    var hasInventory = true
     var hasCreepScore = true
+    var hasKills = true
     var hasTakedowns = true
     var hasWardScore = true
     var hasDeaths = true
@@ -194,14 +196,17 @@ public struct Player: Decodable, Sendable, Equatable {
         rawChampionName = c.lenient(String.self, .rawChampionName)
         team = c.lenient(Team.self, .team) ?? .unknown
         level = c.lenient(Int.self, .level) ?? 0
-        items = (c.lenient([Lossy<PlayerItem>].self, .items) ?? []).compactMap(\.value)
+        let inventory = c.lenient([Lossy<PlayerItem>].self, .items)
+        items = inventory?.compactMap(\.value) ?? []
+        hasInventory = inventory?.count == items.count && items.allSatisfy { $0.itemID > 0 }
         runes = c.lenient(Runes.self, .runes)
         scores = c.lenient(Scores.self, .scores) ?? Scores()
         let rawScores = try? c.nestedContainer(keyedBy: Scores.CodingKeys.self, forKey: .scores)
         hasCreepScore = rawScores?.lenient(Int.self, .creepScore) != nil
         hasWardScore = rawScores?.lenient(Double.self, .wardScore) != nil
         hasDeaths = rawScores?.lenient(Int.self, .deaths) != nil
-        hasTakedowns = rawScores?.lenient(Int.self, .kills) != nil && rawScores?.lenient(Int.self, .assists) != nil
+        hasKills = rawScores?.lenient(Int.self, .kills) != nil
+        hasTakedowns = hasKills && rawScores?.lenient(Int.self, .assists) != nil
         summonerName = c.lenient(String.self, .summonerName)
         riotId = c.lenient(String.self, .riotId)
         riotIdGameName = c.lenient(String.self, .riotIdGameName)
@@ -325,7 +330,9 @@ public struct GameData: Decodable, Sendable, Equatable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         gameMode = c.lenient(String.self, .gameMode)?.uppercased() ?? ""
-        gameTime = c.lenient(Double.self, .gameTime) ?? 0
+        // An absent clock is a partial frame. Never turn it into a rewind to zero.
+        // LiveGameSnapshot decodes gameData leniently and keeps the remaining fields.
+        gameTime = try c.decode(Double.self, forKey: .gameTime)
         let mapName = c.lenient(String.self, .mapName)?.lowercased()
         let number = c.lenient(Int.self, .mapNumber) ?? c.lenient(String.self, .mapNumber).flatMap(Int.init)
         mapNumber = number ?? (mapName == "map11" ? 11 : mapName == "map12" ? 12 : 0)
