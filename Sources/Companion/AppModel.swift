@@ -250,7 +250,7 @@ final class AppModel {
             // throwaway store: the demo game is recorded like a real one. stores left by killed demo runs go too.
             let tmp = FileManager.default.temporaryDirectory
             let prefix = "\(AppInfo.name)-demo-"
-            for old in (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? [] where old.hasPrefix(prefix) {
+            for old in (try? FileManager.default.contentsOfDirectory(atPath: tmp.path)) ?? [] where AppCleanup.isDemoStore(old) {
                 try? FileManager.default.removeItem(at: tmp.appendingPathComponent(old))
             }
             let dir = tmp.appendingPathComponent(prefix + UUID().uuidString, isDirectory: true)
@@ -368,15 +368,13 @@ final class AppModel {
         tftReference.forgetDownloads()
         coordinator.purgeHistory()
         await coordinator.flushPersistence()
-        let fm = FileManager.default
-        guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent(AppInfo.name, isDirectory: true) else { return false }
-        do {
-            try fm.removeItem(at: caches)
-        } catch CocoaError.fileNoSuchFile {
-            // No downloads yet.
-        } catch {
-            return false
+        if demoDirectory == nil {
+            do {
+                try AppCleanup.removeDownloads()
+            } catch {
+                AppLog.app.error("Could not remove all download caches")
+                return false
+            }
         }
         guard !coordinator.storageIssues.contains(.purge) else { return false }
         AppLog.app.notice("Deleted game history and caches")
