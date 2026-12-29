@@ -1,0 +1,135 @@
+name: Exercise Preview 7 in the macOS replay
+on:
+  push:
+    branches: [ci/preview7-demo]
+permissions:
+  contents: read
+jobs:
+  demo:
+    runs-on: macos-26-intel
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Exercise panel visibility and shopping with the bundled game replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Runner-only instrumentation. No real client, credentials or keyboard input.
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          f = Path("Sources/CompanionCore/Resources/Fixtures/demo_timeline.json")
+          data = json.loads(f.read_text())
+          first, = [s for s in data["steps"] if s.get("t") == 780]
+          first["players"]["Jinx"]["dead"] = False
+          second, = [s for s in data["steps"] if s.get("t") == 830]
+          second["players"]["Jinx"]["items"] = [3006, 3031, 3032, 3036, 3046, 3072]
+          f.write_text(json.dumps(data))
+          f = Path("Sources/Companion/Overlay/TabWatcher.swift")
+          original = f.read_text()
+          assert original.count("var shopOpen: Bool { shop.open }") == 1
+          f.write_text(original.replace("var shopOpen: Bool { shop.open }", "var demoShop = false\n    var shopOpen: Bool { demoShop || shop.open }"))
+          f = Path("Sources/Companion/Overlay/OverlayController.swift")
+          original = f.read_text()
+          assert original.count("    func start() {") == 1
+          f.write_text(original.replace("    func start() {", "    func start() {\n        verifyDemo()"))
+          PY
+          cat >> Sources/Companion/Overlay/OverlayController.swift <<'SWIFT'
+
+          extension OverlayController {
+              func verifyDemo() {
+                  precondition(model.isDemo)
+                  Task { @MainActor in
+                      var opened = false, checkedWindows = false
+                      var first = false, respawn = false, checkedShop = false
+                      for _ in 0..<600 {
+                          try? await Task.sleep(for: .milliseconds(150))
+                          guard let time = coordinator.snapshot?.gameData?.gameTime else { continue }
+                          if !opened, time >= 420 {
+                              precondition(model.tftReference.catalog?.units.count == 94)
+                              model.openCompanion?()
+                              model.openTFT?()
+                              opened = true
+                              continue
+                          }
+                          if opened, !checkedWindows, state.content.pace != nil {
+                              for title in ["Teamfight Tactics", "GankSense", "Settings"] {
+                                  guard let window = NSApp.windows.first(where: { $0.title == title && $0.isVisible }),
+                                        let view = window.contentView, view.bounds.width >= (title == "Settings" ? 350 : 600),
+                                        view.bounds.height >= 340 else { fatalError("Missing or undersized companion window") }
+                                  view.layoutSubtreeIfNeeded()
+                                  if let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                                      view.cacheDisplay(in: view.bounds, to: image)
+                                      if let bytes = image.representation(using: .png, properties: [:]) {
+                                          try? bytes.write(to: URL(fileURLWithPath: title + ".png"))
+                                      }
+                                  }
+                                  print("Verified \(title) frame \(view.bounds)")
+                              }
+                              guard let timeline = coordinator.paceTimeline,
+                                        timeline.series.contains(where: { $0.metric == .cs && !$0.actual.isEmpty }),
+                                        !model.overlayDiagnostics.report.isEmpty else { fatalError("Missing timeline or overlay report") }
+                                  print("Verified minute data, Settings, both companion windows and the offline TFT roster")
+                              checkedWindows = true
+                          }
+                          if !checkedShop, time >= 480, time <= 750, state.content.suggestion != nil {
+                              tab.demoShop = true
+                              tab.onShopChange?()
+                              try? await Task.sleep(for: .milliseconds(300))
+                              let window = state.rails.main.cards.contains(.insights) ? panel : otherPanel
+                              guard shown, state.active, state.full, state.moment == .shop,
+                                    state.visibleCards.contains(.insights), state.visibleCards.contains(.nextBuy),
+                                    state.content.insights?.gold != nil, window.isVisible, window.alphaValue > 0.9,
+                                    !window.frame.isEmpty, window.ignoresMouseEvents, !window.canBecomeKey,
+                                    model.overlayDiagnostics.report.contains("Shop shortcut"),
+                                    model.overlayDiagnostics.report.contains("Display 1") else {
+                                  print(model.overlayDiagnostics.report)
+                                  fatalError("Shop did not show a visible panel")
+                              }
+                              print("Verified click-through shop panel, gold, item suggestion and display number")
+                              tab.demoShop = false
+                              tab.onShopChange?()
+                              precondition(state.moment == .alive)
+                              print("Verified return to in-lane mode after shop dismissal")
+                              checkedShop = true
+                          }
+                          if time == 810, first, state.moment == .alive, !state.full { respawn = true }
+                          guard time == 780 || time == 830, shown, state.active, state.full,
+                                state.moment == .dead, !tabHeld, let card = state.content.insights, card.dead,
+                                state.visibleCards.contains(.insights) else { continue }
+                          let stack = state.rails.main.cards.contains(.insights) ? state.rails.main : state.rails.opposite
+                          let window = state.rails.main.cards.contains(.insights) ? panel : otherPanel
+                          guard stack.cards.contains(.insights), window.isVisible, !window.frame.isEmpty,
+                                window.alphaValue > 0.9, window.ignoresMouseEvents, !window.canBecomeKey,
+                                NSScreen.screens.contains(where: { $0.frame.intersects(window.frame) }) else { continue }
+                          if time == 780, !first, card.respawnSeconds == 22, card.gold == 2050,
+                             state.visibleCards.contains(.nextBuy), state.content.suggestion != nil {
+                              guard model.overlayDiagnostics.report.contains("Death") else { fatalError("Missing death decision") }
+                              first = true
+                              print("Verified death despite false roster flag with 22s, 2050 gold, a next purchase and a visible click-through panel")
+                          }
+                          if time == 830, checkedWindows, checkedShop, first, respawn, card.respawnSeconds == 24, state.content.suggestion == nil {
+                              print("Verified respawn and a second visible death panel with a full build and no purchase")
+                              exit(0)
+                          }
+                      }
+                      print("Timed out. First death \(first), respawn \(respawn), active \(state.active), moment \(state.moment)")
+                      exit(1)
+                  }
+              }
+          }
+          SWIFT
+          ./scripts/bundle.sh debug
+          dist/ganksense.app/Contents/MacOS/ganksense --demo --settings-preview status
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: demo-windows
+          retention-days: 2
+          if-no-files-found: warn
+          path: |
+            Settings.png
+            GankSense.png
+            Teamfight Tactics.png
