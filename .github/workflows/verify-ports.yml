@@ -11,14 +11,15 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - {port: draft, sha: "c7c6a9ba5fb3f6bcca75cacfa49b5274495368e9"}
-          - {port: progress, sha: "da2afc4ea88afd6bb8486fe9a6f47fe86eb59668"}
-          - {port: queue, sha: "819c35db733284e767b41627293660ae0a78e349"}
-          - {port: tft, sha: "fc43cd09cda059e12df71a25cb6720af7b5f5a75"}
-          - {port: overlay, sha: "3915086824c69bd8bc32e987d0f39acc5db20fc0"}
-          - {port: diagnostics, sha: "ae398ac1ce351f5f549e44986512fe361ea43088"}
+          - {port: progress, sha: "7053d3dc432768b49409faa427528db4161c1141"}
+          - {port: queue, sha: "ab8edd248c3bd00e6b3244d1a2fa18b38577587b"}
+          - {port: draft, sha: "4d44d461d5d5afca2bdfa46cada37bcf376053ec"}
+          - {port: tft, sha: "03dec70789263d5292d871b306410e166d260792"}
+          - {port: overlay, sha: "e394b074fa29df881bafc002d9f8e1b10301ae2c"}
+          - {port: cleanup, sha: "1a1b9f5beba4cd4133f5a00daca6d8b33cde81a5"}
           - {port: hovers, sha: "e68ac342caf3ab873e70cbe189e5e89a5e03f165"}
           - {port: provider, sha: "3150bc37b2ae8e735ba68696425b09a12dfcf0ff"}
+          - {port: diagnostics, sha: "ae398ac1ce351f5f549e44986512fe361ea43088"}
     name: ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
@@ -29,3 +30,5 @@ jobs:
           persist-credentials: false
       - run: swift build
       - run: ./scripts/test.sh
+      - if: matrix.port == 'cleanup'
+        run: ./scripts/test-uninstall.sh
