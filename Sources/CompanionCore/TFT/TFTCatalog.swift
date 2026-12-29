@@ -5,8 +5,8 @@ import FoundationNetworking
 
 /// Public reference data only. See docs/tft-planning.md for the two offline sources
 /// and the CommunityDragon schema. No player, account or game input enters this adapter.
-public struct TFTCatalog: Equatable, Sendable {
-    public struct Unit: Identifiable, Hashable, Decodable, Sendable {
+public struct TFTCatalog: Equatable, Codable, Sendable {
+    public struct Unit: Identifiable, Hashable, Codable, Sendable {
         public let id: String
         public let name: String
         public let cost: Int
@@ -14,7 +14,7 @@ public struct TFTCatalog: Equatable, Sendable {
         public var role: String?
     }
 
-    public struct Item: Identifiable, Hashable, Sendable {
+    public struct Item: Identifiable, Hashable, Codable, Sendable {
         public let id: String
         public let name: String
         public let ingredients: [String]
@@ -28,7 +28,7 @@ public struct TFTCatalog: Equatable, Sendable {
         }
     }
 
-    public struct Augment: Identifiable, Hashable, Sendable {
+    public struct Augment: Identifiable, Hashable, Codable, Sendable {
         public let id: String
         public let name: String
         public let detail: String?
@@ -63,7 +63,7 @@ public struct TFTCatalog: Equatable, Sendable {
 
     enum CatalogError: Error { case unavailable, incomplete, ambiguous }
 
-    /// The caller opts in. Do not retain response cookies or write another cache on disk.
+    /// The caller opts in. Only the normalized public tables may be cached by the caller.
     public static func fetch() async throws -> TFTCatalog {
         let url = URL(string: "https://raw.communitydragon.org/latest/cdragon/tft/en_us.json")!
         let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 25)

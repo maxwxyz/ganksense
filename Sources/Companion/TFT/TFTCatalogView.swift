@@ -54,13 +54,18 @@ struct TFTCatalogView: View {
                     .toggleStyle(.switch).controlSize(.small)
             }
             if reference.refreshFailed {
-                Label("Couldn’t refresh. Only offline data is available.", systemImage: "exclamationmark.triangle")
-            } else if let refreshed = reference.refreshed {
-                Text("Fetched \(refreshed.formatted(date: .abbreviated, time: .shortened))")
+                Label("Refresh failed. Using the last available data, which may be out of date.", systemImage: "exclamationmark.triangle")
+            }
+            if let refreshed = reference.refreshed {
+                let source = reference.cached ? "Cached on this Mac" : "Fetched"
+                Text("\(source) · \(refreshed.formatted(date: .abbreviated, time: .shortened))")
+                if reference.cacheFailed {
+                    Text("Couldn’t save this update for offline use. It’s available until you quit.")
+                }
             } else if reference.catalog != nil {
                 Text("Bundled snapshot")
             }
-            Text("Refresh contacts CommunityDragon for public set data. Your plan stays on this Mac. Check the version against your game. Library recipes are a separate offline snapshot.")
+            Text("Refresh contacts CommunityDragon for public set data. Only public set data is saved on this Mac. Check the version against your game. Library recipes are a separate offline snapshot.")
                 .font(.callout).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -76,6 +76,29 @@ import Testing
         #expect(item.components.isEmpty)
     }
 
+    @Test func offlineRefreshAndRelaunchKeepOnlyTheLastGoodCatalog() throws {
+        let store = makeTempStore()
+        let next = try TFTCatalog.decode(payload(fixture()))
+        var cache = TFTCatalogCache(directory: store.directory)
+        #expect(cache.catalog == TFTCatalog.bundled)
+        #expect(!cache.update(nil))
+        try #require(cache.update(next))
+        let date = cache.fetched
+        #expect(!cache.saveFailed && !cache.restored)
+        #expect(!cache.update(nil))
+        #expect(cache.catalog == next && cache.fetched == date)
+        var reopened = TFTCatalogCache(directory: store.directory)
+        #expect(reopened.restored && reopened.catalog == next)
+        #expect(reopened.fetched == date)
+        #expect(!reopened.update(TFTCatalog.bundled))
+        #expect(reopened.catalog == next)
+        reopened.reset()
+        #expect(reopened.catalog == TFTCatalog.bundled && reopened.fetched == nil)
+        writeGarbage(store, file: "tft-catalog-v1.json")
+        let corrupted = TFTCatalogCache(directory: store.directory)
+        #expect(corrupted.catalog == TFTCatalog.bundled && !corrupted.restored)
+    }
+
     @Test func rejectIncompleteOrOlderCatalogs() {
         for input in ["{}", fixture(count: 2), fixture(number: 18), fixture(duplicate: true)] {
             #expect(throws: TFTCatalog.CatalogError.self) { try TFTCatalog.decode(payload(input)) }

@@ -57,7 +57,11 @@ struct TFTPlannerView: View {
                 Image(systemName: "square.stack.3d.up")
                 Text(reference.catalog?.version ?? "Set data unavailable")
                 Spacer()
-                Text("Use Set data to look up names or refresh.")
+                if reference.refreshFailed || reference.cached {
+                    Label("Offline data · Check Set data", systemImage: "clock")
+                } else {
+                    Text("Use Set data to look up names or refresh.")
+                }
             }
             .font(.caption).foregroundStyle(.secondary)
             .padding(.top, 9)

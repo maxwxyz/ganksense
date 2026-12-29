@@ -2,7 +2,7 @@ import AppKit
 import CompanionCore
 import SwiftUI
 
-/// Shared by the regular window, the optional second display and the overlay. Nothing is saved.
+/// Shared by the regular window, the optional second display and the overlay. Only the public set tables are cached.
 @MainActor @Observable
 final class TFTReference {
     var plan = TFTPlan()
@@ -12,8 +12,23 @@ final class TFTReference {
     private(set) var pin = ""
     enum PinSource { case library, plan, catalog }
     private(set) var pinSource = PinSource.library
-    private(set) var catalog = TFTCatalog.bundled
-    private(set) var refreshed: Date?
+    private var data: TFTCatalogCache
+    var catalog: TFTCatalog? { data.catalog }
+    var refreshed: Date? { data.fetched }
+    var cached: Bool { data.restored }
+    var cacheFailed: Bool { data.saveFailed }
+
+    init(cacheDirectory: URL? = nil) {
+        data = TFTCatalogCache(directory: cacheDirectory)
+    }
+
+    func forgetDownloads() {
+        stop()
+        if pinSource != .library { clear() }
+        data.reset()
+        refreshFailed = false
+    }
+
     private(set) var refreshing = false
     private(set) var refreshFailed = false
     private(set) var daily = false
@@ -28,11 +43,9 @@ final class TFTReference {
         request = Task { [weak self] in
             let result = try? await TFTCatalog.fetch()
             guard let self, !Task.isCancelled else { return }
-            let next = result ?? TFTCatalog.bundled
-            if self.catalog != next && self.pinSource != .library { self.clear() }
-            self.catalog = next
-            self.refreshFailed = result == nil
-            self.refreshed = result == nil ? nil : Date()
+            let previous = self.catalog
+            self.refreshFailed = !self.data.update(result)
+            if self.catalog != previous && self.pinSource != .library { self.clear() }
             self.refreshing = false
             self.request = nil
         }

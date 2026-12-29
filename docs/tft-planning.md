@@ -4,7 +4,7 @@ See [Teamfight Tactics](teamfight-tactics.md) for the controls, the separate win
 
 ## What changes with a refresh
 
-**Set data → Refresh** reads one public [CommunityDragon English TFT feed](https://raw.communitydragon.org/latest/cdragon/tft/en_us.json). **Daily until quit** repeats that request every 24 hours while enabled. The request sends no board, player, lobby or account details. Like other web requests, it exposes network information such as the IP address to the provider. The catalog stays in memory. Relaunching starts from the offline snapshot.
+**Set data → Refresh** reads one public [CommunityDragon English TFT feed](https://raw.communitydragon.org/latest/cdragon/tft/en_us.json). **Daily until quit** repeats that request every 24 hours while enabled. The request sends no board, player, lobby or account details. Like other web requests, it exposes network information such as the IP address to the provider. Only the latest validated public tables and fetch date are cached in the app’s Caches folder. Plans, notes and pins stay in memory. Deleting game history and caches also clears this download and stops daily refreshes.
 
 | Data | After a successful refresh | Limits |
 | --- | --- | --- |
@@ -15,7 +15,7 @@ See [Teamfight Tactics](teamfight-tactics.md) for the controls, the separate win
 
 The date next to **CommunityDragon** is the server’s last-modified date when available. **Fetched** is the time of this Mac’s successful request. Neither establishes the exact TFT balance patch. CommunityDragon may lag the installed game, especially after hotfixes. Compare the set and tooltips with the client before using the plan.
 
-The [provider’s exporter](https://github.com/CommunityDragon/CDTB/blob/f9d6c179b919752118cc6b3111acc6283b584162/cdtb/tftdata.py) links each set to its champions and the IDs of its items and augments. The app selects the highest numbered set starting with 19, preferring its standard mode when supplied. It rejects ambiguous sets and unexpectedly small tables. A [reported incomplete roster](https://github.com/CommunityDragon/CDTB/issues/121) illustrates why the app checks table sizes. These checks cannot prove full coverage. Failed refreshes return to the labeled bundled snapshot. The decoder has offline tests against synthetic data. A current live response still needs verification on a Mac.
+The [provider’s exporter](https://github.com/CommunityDragon/CDTB/blob/f9d6c179b919752118cc6b3111acc6283b584162/cdtb/tftdata.py) links each set to its champions and the IDs of its items and augments. The app selects the highest numbered set starting with 19, preferring its standard mode when supplied. It rejects ambiguous sets and unexpectedly small tables. A [reported incomplete roster](https://github.com/CommunityDragon/CDTB/issues/121) illustrates why the app checks table sizes. These checks cannot prove full coverage. Failed refreshes preserve the last good tables, date and pins. On relaunch the app uses the saved catalog if valid, otherwise the bundled snapshot. The decoder has offline tests against synthetic data. A current live response still needs verification on a Mac.
 
 ## Offline coverage
 
