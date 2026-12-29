@@ -1,7 +1,7 @@
-name: Preview 6 upstream branch checks
+name: Preview 8 upstream branch checks
 on:
   push:
-    branches: [ci/preview6-ports]
+    branches: [ci/preview8-ports]
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,8 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - {port: overlay, sha: "698cacbcbe857124a5371bb468a9030e94544f3c"}
+          - {port: hud, sha: "59cede05dd4654ab171e7e1b3bd2d77b06f1195b"}
+          - {port: tft-pin, sha: "0467131e013739172781745373bab2884c1dcf7d"}
     name: ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
