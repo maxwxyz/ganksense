@@ -164,6 +164,14 @@ private func realSleep(ms: Int) async {
         }
         var purchased = game
         let index = try #require(game.allPlayers.firstIndex { $0 == game.me })
+        var missingInventory = game
+        missingInventory.allPlayers[index].hasInventory = false
+        live.set(.snap(missingInventory))
+        try #require(await eventually { c.snapshot == missingInventory })
+        #expect(c.itemQueue.isEmpty && c.itemOptions.isEmpty && c.suggestion == nil)
+        live.set(.snap(game))
+        try #require(await eventually { c.snapshot == game })
+        #expect(c.itemQueue == [pick] && c.suggestion?.next == pick)
         purchased.allPlayers[index].items.append(PlayerItem(itemID: pick.id))
         live.set(.snap(purchased))
         try #require(await eventually { c.snapshot == purchased })

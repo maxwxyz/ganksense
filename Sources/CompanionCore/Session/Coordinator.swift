@@ -1204,8 +1204,15 @@ private extension Coordinator {
                                        gameTime: gameTime, classifier: engine.classifier)
         ensureBaseBuild(game, snapshot: s, engine: engine)
         ensureAugments(game, snapshot: s, engine: engine)
+        // A missing inventory is not an empty shop. Revalidate the saved queue on recovery.
+        guard let me = s.me, me.hasInventory else {
+            if !itemQueue.isEmpty { itemQueue = [] }
+            if !itemOptions.isEmpty { itemOptions = [] }
+            suggestion = nil
+            return
+        }
         var options = [ItemRef]()
-        if let me = s.me, game.shopper?.matchesPlayer(me) == true {
+        if game.shopper?.matchesPlayer(me) == true {
             let owned = Set(me.items.map(\.itemID))
             game.shoppingList.removeAll { owned.contains($0) }
         } else {
