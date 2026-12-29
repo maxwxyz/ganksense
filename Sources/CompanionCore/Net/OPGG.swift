@@ -84,7 +84,8 @@ public actor OPGGClient: BaseBuildSource {
                                      decode: (String) throws -> T?) async -> T? {
         guard !Task.isCancelled else { return nil }
         if let value: T = Self.readCache(file, maxAge: Self.cacheMaxAge) {
-            await activity.hit(resource, fallback: false, result: details(value))
+            let result = details(value)
+            activity.enqueue { $0.hit(resource, fallback: false, result: result) }
             return value
         }
         if let value = await request(resource, tool: tool, arguments: arguments, details: details, decode: decode) {
@@ -92,7 +93,8 @@ public actor OPGGClient: BaseBuildSource {
             return value
         }
         guard !Task.isCancelled, let value: T = Self.readCache(file) else { return nil }
-        await activity.hit(resource, fallback: true, result: details(value))
+        let result = details(value)
+        activity.enqueue { $0.hit(resource, fallback: true, result: result) }
         return value
     }
 
@@ -252,7 +254,11 @@ public actor OPGGClient: BaseBuildSource {
                               details: (T) -> ProviderActivity.Result = { _ in .usable },
                               decode: (String) throws -> T?) async -> T? {
         guard !Task.isCancelled, let request = makeRequest(tool: tool, arguments: arguments) else { return nil }
-        let id = await activity.begin(resource)
+        let id = activity.nextID()
+        activity.enqueue { $0.begin(resource, id: id) }
+        func finish(_ result: ProviderActivity.Result, status: Int? = nil) {
+            activity.enqueue { $0.finish(id, resource: resource, status: status, result: result) }
+        }
         let session = self.session
         let timeout = self.timeout
         let response: (Data, URLResponse)
@@ -272,28 +278,28 @@ public actor OPGGClient: BaseBuildSource {
             }
         } catch {
             let failure: ProviderActivity.Result = (error as? URLError)?.code == .timedOut ? .timeout : .network
-            await activity.finish(id, resource: resource, result: Task.isCancelled ? .cancelled : failure)
+            finish(Task.isCancelled ? .cancelled : failure)
             return nil
         }
         guard !Task.isCancelled else {
-            await activity.finish(id, resource: resource, result: .cancelled)
+            finish(.cancelled)
             return nil
         }
         let status = (response.1 as? HTTPURLResponse)?.statusCode
         guard let status, (200..<300).contains(status) else {
-            await activity.finish(id, resource: resource, status: status, result: .http)
+            finish(.http, status: status)
             return nil
         }
         guard let text = Self.extractText(response.0) else {
-            await activity.finish(id, resource: resource, status: status, result: .envelope)
+            finish(.envelope, status: status)
             return nil
         }
         do {
             let value = try decode(text)
-            await activity.finish(id, resource: resource, status: status, result: value.map(details) ?? .empty)
+            finish(value.map(details) ?? .empty, status: status)
             return value
         } catch {
-            await activity.finish(id, resource: resource, status: status, result: .parse)
+            finish(.parse, status: status)
             return nil
         }
     }
