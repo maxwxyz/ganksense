@@ -270,12 +270,13 @@ private struct CompanionBoard: View {
                     MatchInsightsCard(insights: info, comparison: c.liveComparison)
                 }
                 if let pace = c.livePace { PaceCard(pace: pace) }
-                if let lead = c.goldLead { GoldLeadCard(lead: lead) }
+                if let plan = c.teamPlan { TeamPlanCard(plan: plan) }
+                else if let lead = c.goldLead { GoldLeadCard(lead: lead) }
             }.frame(width: 298)
             VStack(alignment: .leading, spacing: 8) {
                 if let buy = c.suggestion {
                     NextBuyCard(suggestion: buy, iconURL: model.itemIconURL(buy.next.id),
-                                thenIconURL: buy.then.flatMap { model.itemIconURL($0.id) })
+                                thenIconURL: buy.then.flatMap { model.itemIconURL($0.id) }, why: c.teamPlan?.why)
                 } else {
                     Text(c.buildStatus).foregroundStyle(LeagueTheme.gold)
                 }
@@ -393,7 +394,7 @@ private struct CompanionBoard: View {
                 if let pace = c.livePace { PaceCard(pace: pace, expanded: true) }
                 if let buy = c.suggestion {
                     NextBuyCard(suggestion: buy, iconURL: model.itemIconURL(buy.next.id),
-                                thenIconURL: buy.then.flatMap { model.itemIconURL($0.id) })
+                                thenIconURL: buy.then.flatMap { model.itemIconURL($0.id) }, why: c.teamPlan?.why)
                     if let catalog = c.itemCatalog, let me = snapshot.me {
                         let parts = ShoppingPlan.components(target: buy.next.id, catalog: catalog, inventory: me.items.map(\.itemID))
                         ForEach(Array(parts.enumerated()), id: \.offset) { _, item in
@@ -413,6 +414,10 @@ private struct CompanionBoard: View {
                 if let tip = c.liveTip { CoachingCard(tip: tip) }
                 if !c.buffReadings.isEmpty { BuffTimerCard(readings: c.buffReadings) }
                 if let lead = c.goldLead { GoldLeadCard(lead: lead) }
+                if let plan = c.teamPlan {
+                    TeamPlanCard(plan: plan, expanded: true)
+                    if !plan.equipment.isEmpty { EquipmentCard(plan: plan, expanded: true) }
+                }
                 if let threat = c.threat, !snapshot.enemies.isEmpty {
                     DamageMix(adShare: threat.adShare)
                     if threat.heavyCC { Text("Enemy team has heavy crowd control").foregroundStyle(LeagueTheme.gold) }

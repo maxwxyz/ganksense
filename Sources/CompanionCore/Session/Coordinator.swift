@@ -36,6 +36,7 @@ public final class Coordinator {
     public private(set) var waitingForPlayer = false
     public private(set) var suggestion: BuildSuggestion?
     public private(set) var threat: ThreatProfile?
+    package private(set) var teamPlan: TeamBuildPlan?
     public private(set) var buffReadings = [BuffReading]()
 
     public func markBuff(_ crest: Crest, _ action: BuffMark) {
@@ -1216,6 +1217,10 @@ private extension Coordinator {
     }
 
     func updateBuildOutputs(_ game: GameSession, snapshot s: LiveGameSnapshot, engine: CounterBuildEngine) {
+        defer {
+            let plan = threat.flatMap { TeamBuildPlan(snapshot: s, enemy: $0, suggestion: suggestion, engine: engine) }
+            if teamPlan != plan { teamPlan = plan }
+        }
         let gameTime = s.gameData?.gameTime ?? 0
         threat = ThreatProfile.analyze(enemies: s.enemies, catalog: engine.catalog, champions: engine.champions,
                                        gameTime: gameTime, classifier: engine.classifier)
@@ -1366,6 +1371,7 @@ private extension Coordinator {
         goalProgress = nil
         suggestion = nil
         threat = nil
+        teamPlan = nil
         buffReadings = []
         liveComparison = nil
         livePace = nil

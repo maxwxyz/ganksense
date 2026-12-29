@@ -5,7 +5,7 @@ public enum OverlayPreset: String, CaseIterable, Codable, Sendable {
 }
 
 public enum OverlayModule: String, CaseIterable, Codable, Sendable {
-    case vision, insights, timers, goal, nextBuy, shopping, pace, augments, damage, spike, jungler, gold, spells, coaching
+    case vision, defense, insights, timers, goal, nextBuy, shopping, pace, augments, damage, spike, jungler, gold, spells, coaching
 
     public var title: String {
         switch self {
@@ -19,7 +19,8 @@ public enum OverlayModule: String, CaseIterable, Codable, Sendable {
         case .nextBuy: "Next item"
         case .shopping: "Shopping and components"
         case .augments: "Augments"
-        case .damage: "Damage mix"
+        case .damage: "Team builds and damage"
+        case .defense: "Defensive tools"
         case .spike: "Spike"
         case .jungler: "Jungler"
         case .gold: "Item value"
