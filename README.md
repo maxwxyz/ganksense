@@ -25,6 +25,7 @@ Works in Summoner's Rift games (draft, ranked, blind, quickplay, Clash), the Pra
 **In champ select**
 
 - **Banner above the client** with runes, items and spells. Click Apply to select the ganksense rune page, set spells and replace the ganksense item set for your champion and map. Changes you make to spells during select take priority. Set your Flash key under Settings > General.
+- **Apply items** appears when a rune recommendation is unavailable, including with built-in builds. It saves only the ganksense set. In League’s shop, open **Item Sets** and select **ganksense**. The app cannot change which shop tab League opens or buy items for you.
 - **Draft steps** show three available ban ideas, up to five familiar picks with your local matchup record and likely team damage mix, then the final build and a warning if the active rune page differs. OP.GG rates show the sample size and the patch used for the build cache. Under 150 games, or five for personal records, the banner marks the sample as small.
 - **ARAM** uses Howling Abyss builds and spells, with your bench champions’ records in the last 20 client matches. It never swaps champions.
 - **Blind pick** estimates the champion’s most played lane from OP.GG role samples, falling back to champion class. Choose another role in the full banner.
@@ -39,16 +40,20 @@ Works in Summoner's Rift games (draft, ranked, blind, quickplay, Clash), the Pra
 
 The overlay is hidden by default. It appears when something important happens, while you are dead, or while you hold **Tab**. It can show:
 
+- **While dead**, see respawn seconds, spendable gold, CS/min, kill participation, players alive and the last confirmed killer when available. Hold **Tab** to see more. Check **Settings → Status** if nothing appears. Try Borderless mode if fullscreen hides overlays.
+- **Second screen** is optional under **Settings → Overlay → Second display**. Select **Automatic** or a specific display. It shows champ select and live stats independently of the in-game overlay, and hides if it cannot identify a separate display.
+- **Buff timers** use the game clock. Mark a shared drop or pickup yourself in the menu bar, or enable **Buff shortcuts**. [Controls and timing assumptions](docs/game-progress.md#buffs-and-objectives)
 - **Next item to buy.** The advice changes when the enemy team builds new items.
 - **Enemy damage mix** (AD or AP) and **item gold lead** by lane.
 - **Spike alerts** when an enemy completes a major item or reaches level 6, 11 or 16.
-- **Enemy jungler line**: where the jungler last showed up, from the kill feed and objectives only (never positions).
+- **Enemy jungler line** uses takedowns and objectives. Before 14 minutes, a brief gold edge highlights fresh events involving your lane partner or a nearby river objective. You can turn off **Highlight lane events**. The feed cannot show movement or predict a gank.
 - **Your goal** with live progress.
 - **ARAM augments** in ARAM games.
 
 **After the game**
 
 - **Death review.** Each death gets a likely cause, for example a jungler gank or a teamfight. Treat it as a hint, not as a fact.
+- **Pace per minute** compares CS, gold earned, time crowd-controlling other champions and vision score when available. [How ranked comparisons work](docs/game-progress.md#ranked-comparisons)
 - **Your last 10 games.** Patterns across recent games, in the menu bar window.
 
 **Always**
@@ -113,7 +118,7 @@ For older builds without cleanup support, check Login Items and Notifications in
 
 ganksense only uses Riot's official local APIs and public static data. It does not read game memory, does not press keys or move the mouse, and has no accounts and no telemetry.
 
-- **Local data** in `~/Library/Application Support/ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
+- **Local data** in `~/Library/Application Support/ganksense` includes your settings, date, champion, role, queue, result, goals, KDA, CS, gold estimates, gold earned, crowd control, vision score, aggregate pace comparisons and rank changes. Game records can include team champions, spells and positions, event times, deaths, killer champions, death locations and lane gold and XP differences. The app does not extract player names for storage. Your private matchup notes are saved as typed. Avoid personal details on shared Macs.
 - **Riot:** public item and champion data from `ddragon.leagueoflegends.com`.
 - **GitHub** provides the latest public release information once a day. The request contains no data about you or your games, though like any web request it shows your IP address. You can turn it off with "Check for updates" in Settings > General.
 - **OP.GG** (only with "Use OP.GG builds" on): your champion, role and game mode for builds; the lane opponent for matchup tips; the ARAM augment list. When you open a player's row on the scout card, that player's Riot ID and region are sent once to load their champion pool. Nothing from OP.GG is cached under a player's name.
@@ -124,7 +129,7 @@ ganksense only uses Riot's official local APIs and public static data. It does n
 
 ganksense needs no macOS permissions. It does not ask for Input Monitoring, Screen Recording or Accessibility. It may ask to send notifications, which is optional.
 
-- To show the overlay while you hold **Tab**, it reads only whether the Tab key is down. Nothing is recorded.
+- During a supported game with League in front, the overlay checks Tab and modifier states when enabled. Optional buff shortcuts also check the number keys 1–4 while Option is held. No keystrokes are stored or sent to the game.
 - To place the overlay and the champ select banner, it reads only the position of the League windows, never their contents or titles.
 
 ## Legal

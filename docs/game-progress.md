@@ -13,7 +13,7 @@ Open **Game history** with the clock button in the menu bar popover. The window 
 
 The app records your CS and estimated gold at minutes 5, 10, 15 and 20. A live reading needs a snapshot within five seconds after the checkpoint. Gold uses held gold and the value of equipped items, excluding consumables. Late timeline data can supply missing CS.
 
-While dead, hold **Tab** to compare CS with your own previous games. With the gold goal selected the line compares estimated gold. Between checkpoints the app interpolates only when both readings exist in the same game. The line needs five usable games on the same champion and role, or five on that role. The goal picker suggests the next step above your average at supported checkpoints using your last champion and role.
+The Standard and Everything layouts compare CS with prior games while dead. You can also hold **Tab** while dead. With the gold goal selected the line compares estimated gold. Between checkpoints the app interpolates only when both readings exist in the same game. The line needs five usable games on the same champion and role, or five on that role. The goal picker suggests the next step above your average at supported checkpoints using your last champion and role.
 
 ## After a game
 
@@ -23,6 +23,31 @@ The app retries delayed client data for about a minute. Availability and payload
 
 ## Local data
 
-In addition to the existing game records, the app saves your private notes, KDA, CS, checkpoint gold estimates, queue, official rank and LP readings, your death coordinates and lane differences when available. It discards raw client payloads, summoner IDs, PUUIDs, match IDs and other players’ positions. The local history is shared by everyone using this Mac user account.
+In addition to the existing game records, the app saves your private notes, KDA, CS, checkpoint gold estimates, queue, official rank and LP readings, gold earned, CC seconds, vision score, aggregate comparison rates, your death coordinates and lane differences when available. It discards raw client payloads, summoner IDs, PUUIDs, match IDs and other players’ positions. The local history is shared by everyone using this Mac user account.
 
 Histories of up to 250 games use the existing records.json. Larger histories use monthly records-YYYY-MM.json files for new writes, while continuing to read the original. **Delete game history and caches** removes these files and their recovery copies.
+
+## Buffs and objectives
+
+For Summoner’s Rift or Practice Tool, use the buff controls in the menu bar. Optional shortcuts are under **Settings → Overlay → Buff shortcuts**. They do not consume the keys, so avoid conflicts with League key bindings.
+
+| Mark | Red | Blue | What starts |
+| --- | --- | --- | --- |
+| Drop | Option + 1 | Option + 2 | Shared pickup window and camp respawn |
+| Taken | Option + 3 | Option + 4 | Your held buff, ending the pickup reminder |
+| Camp | Menu | Menu | Camp respawn only |
+| Clear | Menu | Menu | Clears that color’s marks |
+
+The live feed has no reliable ordinary camp or shared pickup signal. Mark the event when you see it. Use Clear if another player takes the drop. Timers use the in-game clock from the last live update. A held reminder clears on death. You can adjust the default estimates of 60 seconds for pickup, 120 seconds held and 300 seconds for a camp. These are adjustable reminders and can differ by patch or mode.
+
+Pickup reminders stay visible in play. Tab, the death screen and the companion window also show held buffs and camp timers. Public objective kills start optional estimates of five minutes for a regular Dragon and six for Elder or Baron. When the feed cannot identify which team has Dragon Soul, a countdown can be omitted. Use League’s minimap for the exact spawn. No timer is saved across matches.
+
+## Ranked comparisons
+
+The live overlay shows your CS rate. From minute three on, it can show the full-game CS rate for the next tier or the difference against a uniquely identified lane opponent. A full-game rate is a reference, especially early in a match. Your current wallet and equipped item values differ from total gold earned.
+
+The review compares per-minute CS, gold earned, seconds spent crowd-controlling other champions and vision score when the client supplies them. A negative ten-minute gap is how far your pace fell short over ten minutes. The review suggests a practice focus based on the largest relative gap. It avoids encouraging support players to farm. Outcomes depend on your champion and game circumstances.
+
+1. For ranked games, ganksense asks the local client for the next tier’s averages for the same position and Solo/Duo or Flex queue. Client versions vary. A missing or mismatched response is ignored.
+2. In Solo/Duo, a **Solo sample** can use already-loaded recent games from players in the match who are currently one tier higher. It needs at least five same-role player performances from two or more players. The review gives the sample size. These players may have held a different rank during those games. Individual scout scorelines are discarded.
+3. Without a tier reference, your own previous games provide a personal baseline for each metric with at least five usable readings. The review prefers your champion and role, then the same role. With fewer games you see your own readings and no invented target. A dash indicates missing data.
