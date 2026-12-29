@@ -20,6 +20,8 @@ final class AppModel {
     /// scene, so the open settings environment action is only the fallback (the popover preview).
     @ObservationIgnored var openSettings: (() -> Void)?
 
+    @ObservationIgnored var openHistory: (() -> Void)?
+    @ObservationIgnored var openGameReview: ((GameRecord) -> Void)?
     @ObservationIgnored var reopenReview: (() -> Void)?
     @ObservationIgnored var closeReview: (() -> Void)?
 
@@ -329,15 +331,23 @@ final class AppModel {
 
     var dataFolder: URL { isDemo ? (demoDirectory ?? Store.defaultDirectory) : Store.defaultDirectory }
 
-    func deleteAllData() {
+    func deleteAllData() async -> Bool {
         closeReview?()
         coordinator.purgeHistory()
+        await coordinator.flushPersistence()
         let fm = FileManager.default
-        if let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first?
-            .appendingPathComponent(AppInfo.name, isDirectory: true) {
-            try? fm.removeItem(at: caches)
+        guard let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first?
+            .appendingPathComponent(AppInfo.name, isDirectory: true) else { return false }
+        do {
+            try fm.removeItem(at: caches)
+        } catch CocoaError.fileNoSuchFile {
+            // No downloads yet.
+        } catch {
+            return false
         }
+        guard !coordinator.storageIssues.contains(.purge) else { return false }
         AppLog.app.notice("Deleted game history and caches")
+        return true
     }
 
     private func logPhaseChanges() {

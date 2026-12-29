@@ -17,6 +17,11 @@ struct PopoverView: View {
                 if coordinator.phase == .inGame || coordinator.currentMode != nil {
                     Text(coordinator.buildStatus).font(.caption).foregroundStyle(.secondary)
                 }
+                ForEach(StorageIssue.allCases.filter { coordinator.storageIssues.contains($0) }, id: \.self) { issue in
+                    Label(issue.rawValue, systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let version = model.availableUpdate, coordinator.phase != .inGame {
                     GlassSection { UpdateRow(model: model, version: version) }
                 }
@@ -40,6 +45,16 @@ struct PopoverView: View {
             Spacer(minLength: 8)
             StatusPill(text: Self.statusText(model.inChampSelect ? .client(.champSelect) : coordinator.phase, demo: model.isDemo),
                        live: coordinator.phase == .inGame)
+            Button { model.openHistory?() } label: {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(Palette.secondaryText)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Game history")
+            .accessibilityLabel("Game history")
             Button(action: showSettings) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 13, weight: .medium))

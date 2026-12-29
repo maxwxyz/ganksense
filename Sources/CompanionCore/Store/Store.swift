@@ -157,6 +157,14 @@ public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
     /// no event log was captured (previews).
     public var context: GameContext?
     public var note: String?
+    /// Own observations keyed by minute. No entry means the local client missed that checkpoint.
+    public var checkpoints: [Int: FarmCheckpoint]?
+    public var score: Scoreline?
+    public var queueID: Int?
+    public var rank: RankedResult?
+    public var timeline: ReviewTimeline?
+    public var confirmedByClient: Bool?
+    public var imported: Bool?
 
     public init(id: String, date: Date, champion: String, role: Role?, win: Bool?, goalResult: GoalProgress?,
                 deaths: [DeathEvent], durationSec: Double, isVoid: Bool, context: GameContext? = nil) {
@@ -167,12 +175,21 @@ public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
 }
 
 
-/// json persistence under one directory (`settings.json`, `records.json`). writes are atomic. a corrupt settings
-/// file reads as defaults. records decode one by one: unreadable (corrupt) ones are
-/// skipped, and the original file is first copied to `records.corrupt-<epoch>.json` so no history is lost.
+/// Safe to display directly. File names, account names and system errors stay out of the UI.
+public enum StorageIssue: String, Sendable, CaseIterable {
+    case settings = "Couldn’t save settings. Check disk space and try again."
+    case history = "Game history may be incomplete or unsaved. Check disk space and folder access."
+    case purge = "Couldn’t delete all game history. Check folder access and try again."
+}
+
+/// Keep small histories in records.json. Beyond 250 games, write only the months that change.
+/// Read monthly files after the original, so a newer value for the same ID takes precedence.
 public actor Store {
     public nonisolated let directory: URL
+    public private(set) var issues: Set<StorageIssue> = []
     private var cachedRecords: [GameRecord]?
+    /// Retry after a failed read without replacing unreadable history with an empty file.
+    private var pendingRecords: [GameRecord] = []
 
     /// ~/library/application support/<app name>/
     public static var defaultDirectory: URL {
@@ -184,8 +201,15 @@ public actor Store {
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
     }
 
+    private let backupID: @Sendable () -> String
+
     public init(directory: URL) {
+        self.init(directory: directory, backupID: { UUID().uuidString })
+    }
+
+    init(directory: URL, backupID: @escaping @Sendable () -> String) {
         self.directory = directory
+        self.backupID = backupID
     }
 
     private var settingsURL: URL { directory.appendingPathComponent("settings.json") }
@@ -198,64 +222,154 @@ public actor Store {
     }
 
     public func save(_ s: Settings) {
-        write(s, to: settingsURL)
+        do {
+            try write(s, to: settingsURL)
+            issues.remove(.settings)
+        } catch {
+            issues.insert(.settings)
+        }
+    }
+
+    private static func month(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let parts = calendar.dateComponents([.year, .month], from: date)
+        return String(format: "records-%04d-%02d.json", parts.year ?? 0, parts.month ?? 0)
+    }
+
+    private static func isMonthFile(_ name: String) -> Bool {
+        name.wholeMatch(of: /records-[0-9]{4}-[0-9]{2}\.json/) != nil
+    }
+
+    private func historyFiles() throws -> [String] {
+        do {
+            return try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        } catch CocoaError.fileReadNoSuchFile {
+            return []
+        }
     }
 
     public func records() -> [GameRecord] {
         if let cachedRecords { return cachedRecords }
-        var loaded: [GameRecord] = []
-        if let data = try? Data(contentsOf: recordsURL) {
-            let boxes = try? JSONDecoder().decode([LossyRecord].self, from: data)
-            loaded = boxes?.compactMap(\.value) ?? []
-            if boxes == nil || loaded.count != boxes?.count { backUpRecords(data) }
+        var unique: [String: GameRecord] = [:]
+        var incomplete = false
+        let files: [String]
+        do {
+            files = try historyFiles()
+        } catch {
+            issues.insert(.history)
+            return []
         }
-        cachedRecords = loaded
+        let history = files.filter { $0 == "records.json" } + files.filter(Self.isMonthFile).sorted()
+        for name in history {
+            do {
+                let data = try Data(contentsOf: directory.appendingPathComponent(name))
+                let boxes = try? JSONDecoder().decode([LossyRecord].self, from: data)
+                let loaded = boxes?.compactMap(\.value) ?? []
+                for record in loaded { unique[record.id] = record }
+                if boxes == nil || loaded.count != boxes?.count {
+                    let backup = directory.appendingPathComponent("records.corrupt-\(backupID()).json")
+                    try data.write(to: backup, options: .atomic)
+                }
+            } catch {
+                // Refuse to overwrite any file until the whole history could be read and backed up.
+                issues.insert(.history)
+                incomplete = true
+            }
+        }
+        let loaded = unique.values.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        if !incomplete { cachedRecords = loaded }
         return loaded
     }
 
-    /// appends; a record whose `id` already exists replaces it (a game is never stored twice).
     public func append(_ r: GameRecord) {
-        var all = records()
-        if let i = all.firstIndex(where: { $0.id == r.id }) { all[i] = r } else { all.append(r) }
-        cachedRecords = all
-        write(all, to: recordsURL)
+        append(contentsOf: [r])
     }
 
-    /// replaces the record with the same `id`; no-op if absent.
-    public func update(_ r: GameRecord) {
-        var all = records()
-        guard let i = all.firstIndex(where: { $0.id == r.id }) else { return }
-        all[i] = r
-        cachedRecords = all
-        write(all, to: recordsURL)
-    }
-
-    /// deletes the game history: `records.json` and the backups of unreadable record files. settings stay.
-    public func purgeHistory() {
-        cachedRecords = []
-        let fm = FileManager.default
-        for name in (try? fm.contentsOfDirectory(atPath: directory.path)) ?? []
-        where name == "records.json" || (name.hasPrefix("records.corrupt-") && name.hasSuffix(".json")) {
-            try? fm.removeItem(at: directory.appendingPathComponent(name))
+    /// Keep a full batch pending until every affected month has been written. Replaying a partly
+    /// written batch is safe because each record has a stable ID.
+    public func append(contentsOf changes: [GameRecord]) {
+        guard !changes.isEmpty else { return }
+        var unique = Dictionary(uniqueKeysWithValues: records().map { ($0.id, $0) })
+        for record in changes {
+            if let i = pendingRecords.firstIndex(where: { $0.id == record.id }) { pendingRecords[i] = record }
+            else { pendingRecords.append(record) }
+        }
+        guard cachedRecords != nil else { return }
+        var changed = Set<String>()
+        for record in pendingRecords {
+            if let old = unique[record.id] { changed.insert(Self.month(old.date)) }
+            changed.insert(Self.month(record.date))
+            unique[record.id] = record
+        }
+        let all = unique.values.sorted { ($0.date, $0.id) < ($1.date, $1.id) }
+        do {
+            if all.count <= 250, try !historyFiles().contains(where: Self.isMonthFile) {
+                try write(all, to: recordsURL)
+            } else {
+                let grouped = Dictionary(grouping: all) { Self.month($0.date) }
+                for name in changed.sorted() {
+                    try write(grouped[name] ?? [], to: directory.appendingPathComponent(name))
+                }
+            }
+            cachedRecords = all
+            pendingRecords = []
+            issues.remove(.history)
+        } catch {
+            issues.insert(.history)
         }
     }
 
-    /// keeps a copy of a records file that didn't fully decode, before the next save overwrites it.
-    private func backUpRecords(_ data: Data) {
-        let url = directory.appendingPathComponent("records.corrupt-\(Int(Date().timeIntervalSince1970)).json")
-        try? data.write(to: url, options: .atomic)
+    public func update(_ r: GameRecord) {
+        guard records().contains(where: { $0.id == r.id }) || pendingRecords.contains(where: { $0.id == r.id }) else { return }
+        append(r)
     }
 
-    private func write<T: Encodable>(_ value: T, to url: URL) {
+    /// Delete only history and backups. Never resurrect unsaved games after a purge.
+    public func purgeHistory() {
+        pendingRecords = []
+        cachedRecords = nil
+        let fm = FileManager.default
+        let files: [String]
+        do {
+            files = try historyFiles()
+        } catch {
+            issues.insert(.purge)
+            return
+        }
+        var failed = false
+        for name in files where name == "records.json" || Self.isMonthFile(name)
+            || (name.hasPrefix("records.corrupt-") && name.hasSuffix(".json")) {
+            let url = directory.appendingPathComponent(name)
+            do {
+                // Never recursively delete an unexpected folder at a file path.
+                guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
+                try fm.removeItem(at: url)
+            } catch {
+                failed = true
+            }
+        }
+        if failed {
+            issues.insert(.purge)
+            return
+        }
+        cachedRecords = []
+        issues.remove(.purge)
+        issues.remove(.history)
+    }
+
+    private func write<T: Encodable>(_ value: T, to url: URL) throws {
         let enc = JSONEncoder()
         enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? enc.encode(value) else { return }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
+        let data = try enc.encode(value)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try data.write(to: url, options: .atomic)
     }
 }
 
-/// one element of `records.json`: nil when that record doesn't decode.
+/// one element of a history file: nil when that record doesn't decode.
 private struct LossyRecord: Decodable {
     let value: GameRecord?
     init(from decoder: Decoder) throws { value = try? GameRecord(from: decoder) }

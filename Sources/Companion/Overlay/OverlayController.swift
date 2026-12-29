@@ -165,6 +165,7 @@ final class OverlayController {
                     content.source = (build.source == .opgg ? "OP.GG" : "Built-in") + " · " + build.patch
                 }
             }
+            content.comparison = c.personalComparison
             detectTriggers(content: content)
             set(\.content, content)
             show(reason: "live")
