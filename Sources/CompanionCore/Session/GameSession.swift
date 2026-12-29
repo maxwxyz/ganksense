@@ -27,6 +27,9 @@ final class GameSession {
     var paceQueue: Int?
     var paceFetch: Task<Void, Never>?
     var tierPace: TierPace?
+    // Owned by this session only. Hide these while the active player cannot be identified.
+    var shoppingList: [Int] = []
+    var shopper: Player?
     var base: BaseBuild?
     var baseIsARAM: Bool?
     var baseFetch: Task<Void, Never>?

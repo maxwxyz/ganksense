@@ -404,13 +404,14 @@ public final class Coordinator {
     public func queueItem(_ id: Int) {
         guard let item = itemOptions.first(where: { $0.id == id }), itemQueue.count < 6,
               !itemQueue.contains(item), let game = session, liveStatus == .connected else { return }
-        itemQueue.append(item)
+        game.shopper = snapshot?.me
+        game.shoppingList.append(item.id)
         recompute(game)
     }
 
     public func removeItem(_ id: Int) {
         guard let game = session else { return }
-        itemQueue.removeAll { $0.id == id }
+        game.shoppingList.removeAll { $0 == id }
         suggestion = nil
         recompute(game)
     }
@@ -625,7 +626,7 @@ private extension Coordinator {
         }
         // crash or quit mid-game: keep the game, hide the overlay, wait for reconnect or the client.
         game.suspended = true
-        snapshot = nil
+        clearPlayerOutputs()
     }
 
     /// starts and stops the loops for the current process and client state, then derives the phase.
@@ -1172,14 +1173,19 @@ private extension Coordinator {
         ensureBaseBuild(game, snapshot: s, engine: engine)
         ensureAugments(game, snapshot: s, engine: engine)
         var options = [ItemRef]()
-        if let me = s.me {
+        if let me = s.me, game.shopper?.matchesPlayer(me) == true {
             let owned = Set(me.items.map(\.itemID))
-            if itemQueue.contains(where: { owned.contains($0.id) }) {
-                itemQueue.removeAll { owned.contains($0.id) }
-            }
+            game.shoppingList.removeAll { owned.contains($0) }
+        } else {
+            game.shoppingList = []
+            game.shopper = nil
         }
         suggestion = engine.suggest(snapshot: s, base: game.base, previous: suggestion,
-                                    queue: itemQueue.map(\.id), choices: &options)
+                                    queue: game.shoppingList, choices: &options)
+        // Re-check the current inventory, conflicts and build. Never display an unavailable pick.
+        let queue = game.shoppingList.compactMap { id in options.first { $0.id == id } }
+        if itemQueue != queue { itemQueue = queue }
+        game.shoppingList = queue.map(\.id)
         if options != itemOptions { itemOptions = options }
         let alerts = game.spikes.update(s, catalog: engine.catalog)
         game.logSpikes(alerts, at: gameTime)
