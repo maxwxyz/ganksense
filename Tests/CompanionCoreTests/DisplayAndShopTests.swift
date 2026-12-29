@@ -205,3 +205,77 @@ private let external = GameDisplay.Screen(id: 2, bounds: CGRect(x: -2560, y: -35
     settings.restoreGameHUD()
     #expect(settings == restored)
 }
+
+@Test func windowOrderDistinguishesCoveredPanelsFromMissingData() {
+    var order = GameDisplay.Order()
+    order.own = [9: 2, 14: 6]
+    #expect(order.position(of: 9) == .unknown)
+    order.game = 5
+    #expect(order.position(of: 9) == .above)
+    #expect(order.position(of: 14) == .behind)
+    #expect(order.position(of: 16) == .missing)
+    order.game = 0
+    #expect(order.position(of: 9) == .behind)
+    order.game = 7
+    #expect(order.position(of: 14) == .above)
+}
+
+@Test func quickSettingsWaitForAFreshChordAndGateCommandsOnThePanel() {
+    var keys = QuickHUDShortcut()
+    func sample(_ pressed: [QuickHUDShortcut.Command], mods: Bool = true, open: Bool = false) -> QuickHUDShortcut.Command? {
+        keys.sample(pressed, modifiers: mods, open: open)
+    }
+    #expect(sample([.menu]) == nil)
+    #expect(sample([]) == nil)
+    #expect(sample([.menu], mods: false) == nil)
+    #expect(sample([.menu]) == nil)
+    #expect(sample([]) == nil)
+    #expect(sample([.restore]) == nil)
+    #expect(sample([]) == nil)
+    #expect(sample([.menu]) == .menu)
+    #expect(sample([.menu], open: true) == nil)
+    #expect(sample([]) == nil)
+    #expect(sample([.restore, .overlay], open: true) == nil)
+    for command in QuickHUDShortcut.Command.allCases {
+        #expect(sample([]) == nil)
+        #expect(sample([command], open: true) == command)
+        #expect(sample([command], open: true) == nil)
+    }
+    keys = QuickHUDShortcut()
+    #expect(sample([.menu]) == nil)
+}
+
+@Test func quickSettingRoundTripAndPinDependencies() throws {
+    var settings = try JSONDecoder().decode(Settings.self, from: Data("{}".utf8))
+    #expect(settings.quickHUD)
+    settings.quickHUD = false
+    settings.persistentCards = []
+    settings.showJunglerLine = false
+    settings.showGoldLead = false
+    settings.togglePin(.jungler)
+    settings.togglePin(.gold)
+    settings.togglePin(.pace)
+    #expect(settings.showJunglerLine && settings.showGoldLead && settings.pinPace)
+    settings.togglePin(.pace)
+    #expect(!settings.pinPace)
+    let loaded = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
+    #expect(!loaded.quickHUD && loaded.persistentCards == [.jungler, .gold])
+}
+
+@Test func quickShopIsBoundedAndEscapableEvenWhenChatDetectionLostSync() {
+    var shop = ShopShortcut()
+    func key(_ enter: Bool = false, escape: Bool = false, at time: Double) {
+        shop.sample(p: false, escape: escape, enter: enter, modified: false, now: time)
+    }
+    key(at: 0)
+    key(true, at: 1)
+    key(at: 1.1)
+    shop.show(now: 2)
+    key(at: 21.9)
+    #expect(shop.open)
+    key(at: 22)
+    #expect(!shop.open)
+    shop.show(now: 23)
+    key(escape: true, at: 24)
+    #expect(!shop.open)
+}

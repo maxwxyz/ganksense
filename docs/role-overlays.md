@@ -18,6 +18,12 @@ A positive CS or level difference means you lead your role opponent. The app omi
 
 **Play safe** takes priority with low health, a recent relevant event, an active missing mark, fewer allies alive or a level or item disadvantage. **Look for pressure** requires a healthy player and a lane advantage during the early game. **Play balanced** is the fallback. These are situational prompts, not predictions. Check the actual wave, spacing, vision and cooldowns before acting.
 
+For support, check the gold line on the vision card before a recall or while dead. Finish an affordable item first. With spare gold and space, buy a Control Ward (pink). The price comes from the item catalog when available. Check the support quest slot in the shop if your inventory looks full. If you already carry a pink, the line switches to placement advice.
+
+For a known objective respawn, reset for wards with 61–90 seconds left. With 30–60 seconds left, push with allies and ward their approach. Put a pink in the pit only if your team can defend it. With less than 30 seconds left, ward over a wall from safety. When behind, cover your own entrance first. The app cannot tell which bushes are safe or already warded.
+
+The jungler card defaults to the right. Arrows label the map side of a recent objective event involving the jungler or your own sighting. The event time and age matter. No arrow predicts a gank route. A takedown alone cannot establish map side.
+
 Support gets two ward priorities by default. Early suggestions cover entrances and bot brush. Later, prepare the route toward the objective with a teammate. When pressured, choose cover on your side first. Enable **Ward advice for every role** for other positions. The app cannot see your coordinates, available ward charges or existing enemy wards.
 
 ## Why an item is suggested
