@@ -11,7 +11,7 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - {port: macos-tests, sha: "ab3f797aa485fe442ce7f40f5dade9159f9d9f7b"}
+          - {port: tft, sha: "d10f32607edad7eb5f0fe2a2a38cdc990bede375"}
     name: ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
