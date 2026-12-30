@@ -123,7 +123,28 @@ struct InGameSettings: View {
             } else {
                 Toggle("Lane shortcuts",isOn:model.setting(\.laneShortcuts))
                 Toggle("Buff shortcuts",isOn:model.setting(\.buffShortcuts))
+                let settings = model.coordinator.settings
+                Text("HUD · \(settings.hudMenuShortcut.label)").font(.headline)
                 Text("⌥⌘R · HUD   ⌥⌘U · On/off   ⌥⌘T · Tab   ⌥⌘P · Shop").font(.caption)
+                if !settings.laneShortcuts || !settings.buffShortcuts {
+                    Button("Enable all mark shortcuts") {
+                        var changed = settings
+                        changed.laneShortcuts = true
+                        changed.buffShortcuts = true
+                        model.coordinator.updateSettings(changed)
+                    }
+                }
+                ForEach(HUDKeys.all.indices,id:\.self) { i in
+                    let key = HUDKeys.all[i]
+                    let disabled = HUDKeys.buffs.contains(where: { $0.name == key.name }) && !settings.buffShortcuts
+                        || HUDKeys.lane.contains(where: { $0.name == key.name }) && !settings.laneShortcuts
+                    HStack {
+                        Text(LocalizedStringKey(key.name))
+                        Spacer()
+                        if disabled { Text("Off").foregroundStyle(.secondary) }
+                        Text(verbatim:HUDKeys.label(key,settings)).monospaced()
+                    }.font(.callout)
+                }
                 HUDKeysEditor(model:model)
             }
             }.frame(maxWidth:.infinity)

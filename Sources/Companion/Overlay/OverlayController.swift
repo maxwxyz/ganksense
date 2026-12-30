@@ -240,6 +240,7 @@ final class OverlayController {
                 augments: snapshot.isHowlingAbyss ? c.augments : [],
                 goldLead: c.goldLead)
             content.language = c.uiLanguage
+            content.report = c.roleAnalysis(snapshot)?.summary
             if !settings.artEnabled { content.nextIconURL = nil; content.thenIconURL = nil }
             else if let j = JunglerTracker.enemyJungler(in:snapshot) {
                 content.jungleIcon = model.championIconURL(id:j.championID)
@@ -430,7 +431,7 @@ final class OverlayController {
             }
         }
         let screen = NSScreen.screens.first { GameScreen.displayID($0) == area.display }
-        let detached = preview == .off ? controls.detached(in:area) : []
+        let detached = preview == .off && model.coordinator.settings.quickHUD ? controls.detached(in:area) : []
         let rails = OverlayRails(cards: state.visibleCards.filter { !detached.contains($0) },
                                 placements: placements,
                                 anchor: settings.overlayCorner, visible: area.visible,
@@ -829,7 +830,7 @@ extension OverlayController {
                     }
                 }
                 try capture.write("quick") {
-                    InGameSettings(model:model,action:{ _ in }).frame(width:300,height:320)
+                    InGameSettings(model:model,action:{ _ in }).frame(width:342,height:530)
                         .background(LeagueTheme.navyDeep).padding(18)
                         .frame(maxWidth:.infinity,alignment:.trailing)
                 }

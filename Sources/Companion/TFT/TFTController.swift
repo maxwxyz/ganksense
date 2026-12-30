@@ -334,11 +334,12 @@ final class TFTController {
             if locked { reference.book.stop() }
         }
         if !model.coordinator.settings.useOPGG { reference.book.stop() }
+        if !model.coordinator.settings.artEnabled, reference.artwork.attempted { reference.artwork.clear() }
         reference.book.observe(state,catalog:reference.catalog)
         let lobby = state.phase == .lobby
         if lobby && !lastLobby && !model.isDemo && model.coordinator.settings.autoTFT {
             reference.prepare(model)
-            if model.coordinator.settings.companionDisplay.isEmpty && window?.isVisible != true { show() }
+            if model.coordinator.settings.companionDisplay.isEmpty && window?.isVisible != true { show(activate:false) }
         }
         lastLobby = lobby
         if !reference.refreshing, !locked, reference.refreshed != nil, !model.isDemo {
@@ -393,7 +394,7 @@ final class TFTController {
         model.overlayDiagnostics.record(.tft, "Shown in a foreground TFT game")
     }
 
-    func show() {
+    func show(activate: Bool = true) {
         model.tftReference.prepare(model)
         let window = self.window ?? {
             let model = self.model
@@ -410,8 +411,10 @@ final class TFTController {
             self.window = w
             return w
         }()
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
+        if activate {
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+        } else { window.orderFrontRegardless() }
     }
 }
 

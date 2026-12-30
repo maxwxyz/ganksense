@@ -291,7 +291,7 @@ private struct HUDCanvas:View {
                 selected = card
                 var next = home
                 let from = home.origin(in:rect,size:size)
-                if event.startLocation.x > from.x + size.width-22 && event.startLocation.y > from.y + size.height-22 {
+                if resizing || (event.startLocation.x > from.x + size.width-22 && event.startLocation.y > from.y + size.height-22) {
                     resizing = true
                     next.scale = min(1.6,max(0.92,home.factor+event.translation.width/LeagueTheme.moduleWidth))
                 } else {
