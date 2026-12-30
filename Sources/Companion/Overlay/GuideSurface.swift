@@ -7,6 +7,16 @@ extension AppModel {
         if tft { return tftReference.guides(de:coordinator.uiLanguage == "de") }
         return coordinator.leagueGuides()
     }
+    func companionRows() -> [OverlayModule] {
+        let c = coordinator
+        let d = c.settings.desk
+        guard !tftSession.active, c.liveStatus == .connected, c.snapshot != nil else { return [] }
+        let mode = companionTabHeld ? "tab" : hudMoment.rawValue
+        return OverlayModule.ordered(c.settings.riftOrder).filter { card in
+            card != .jungler && d.visible(d.profile,card.rawValue,mode,second:true) && mirrorHUD.available(card)
+        }
+    }
+
     func guideRows(_ tft:Bool,second:Bool) -> [GuideRow] {
         let c = coordinator
         let desk = c.settings.desk
@@ -22,7 +32,7 @@ extension AppModel {
         } else {
             if c.phase == .client(.champSelect) { moments.insert("draft") }
             else if c.snapshot != nil {
-                moments.insert(hudMoment.rawValue)
+                moments.insert(second && companionTabHeld ? "tab" : hudMoment.rawValue)
                 if c.buffReadings.contains(where:{["Dragon","Baron","Elder"].contains($0.label) && $0.seconds <= 60}) { moments.insert("epic") }
             } else if c.phase == .inGame { moments.insert("loading") }
             else { return [] }
@@ -151,6 +161,7 @@ struct GuideChoices:View {
         let key = desk.key(profile,id,second:second)
         VStack(alignment:.leading,spacing:8) {
             if tft {
+                Text("Board · " + HUDKeys.label(("TFT board",5),c.settings))
                 Toggle(t("In-game gear","Zahnrad im Spiel"),isOn:model.setting(\.desk.tftGear))
                 Picker("Phase",selection:Binding(get:{model.tftReference.table.phase},set:{model.tftReference.table.phase = $0})) {
                     Text(t("Early","Früh")).tag(0); Text(t("Mid","Mitte")).tag(1); Text(t("Late","Spät")).tag(2)
@@ -172,6 +183,9 @@ struct GuideChoices:View {
                 if v { d.focus.insert(profile) } else { d.focus.remove(profile) }
             })
             if !tft {
+                DisclosureGroup(t("Companion cards","Karten am Zweitmonitor")) {
+                    CompanionChoices(model:model)
+                }
                 DisclosureGroup(t("HUD in focus","HUD im Fokus")) {
                     ForEach(OverlayModule.allCases,id:\.self) { m in focus(m.rawValue,m.title) }
                 }
@@ -238,5 +252,25 @@ struct GuideChoices:View {
             "epic":"Ziel ≤ 60s","tools":"Menü","collapsed":"Kompakt","early":"Früh","mid":"Mitte","late":"Spät",
             "draft":"Auswahl","loading":"Laden"]
         return t(mode == "alive" ? "Lane" : mode.capitalized, labels[mode] ?? mode.capitalized)
+    }
+}
+
+private struct CompanionChoices:View {
+    let model:AppModel
+    @State private var when = "always"
+    var body:some View {
+        let c = model.coordinator
+        let d = c.settings.desk
+        Picker(c.uiLanguage == "de" ? "Ansicht" : "View",selection:$when) {
+            ForEach(["always","alive","tab","shop","dead","start"],id:\.self) { Text($0.capitalized).tag($0) }
+        }
+        ForEach(OverlayModule.allCases.filter{$0 != .jungler},id:\.self) { module in
+            let key = d.key(d.profile,module.rawValue,second:true)
+            Toggle(LocalizedStringKey(module.title),isOn:Binding(get:{d.routes[key]?.contains(when) == true},set:{ value in
+                var s = c.settings
+                s.desk.set(d.profile,module.rawValue,when,second:true,enabled:value)
+                c.updateSettings(s)
+            }))
+        }
     }
 }

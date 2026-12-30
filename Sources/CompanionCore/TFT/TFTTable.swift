@@ -20,6 +20,7 @@ package struct TFTTable: Equatable, Sendable {
     package var reserve = 0
     package var xp = 0
     package var target = ""
+    package var compare = ""
     package var emblem = ""
     package var phase = 2
     package var mirror = false

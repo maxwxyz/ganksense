@@ -45,6 +45,7 @@ final class AppModel {
 
     /// A filtered foreground-game hold shared by the HUD and both companion windows.
     var companionTabHeld = false
+    let mirrorHUD = OverlayState()
     var guideCollisions = [String]()
     var hudMoment = OverlayMoment.alive
     @ObservationIgnored var tryHUD: ((OverlayMoment?) -> Void)?

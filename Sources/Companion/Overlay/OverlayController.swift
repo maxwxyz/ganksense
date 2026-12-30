@@ -408,7 +408,7 @@ final class OverlayController {
             set(\.content, previewContent)
             show(reason: "preview")
             refreshActive()
-        } else if liveVisible, let snapshot = c.snapshot {
+        } else if running, let snapshot = c.snapshot {
             var content = OverlayContent(
                 goal: c.goalProgress,
                 suggestion: snapshot.localPlayerDead || tab.shopOpen ? c.suggestion : c.suggestion?.quantizedForDisplay(),
@@ -479,6 +479,17 @@ final class OverlayController {
             if settings.showGoldLead { content.comparison = c.personalComparison }
             content.guide = c.laneGuide
             content.plan = c.teamPlan
+            if model.mirrorHUD.content != content {
+                model.mirrorHUD.content = content
+            }
+            if !liveVisible {
+                hide()
+                resetEdges()
+                if model.mirrorHUD.moment != liveMoment() { model.mirrorHUD.moment = liveMoment() }
+                model.hudMoment = model.mirrorHUD.moment
+                model.overlayDiagnostics.record(.game, "Disabled in Overlay settings")
+                return
+            }
             set(\.content, testContent ?? content)
             // Keep the original alert deadlines and trigger history. Returning to League must not replay old alerts.
             guard !background else {
@@ -494,6 +505,7 @@ final class OverlayController {
         } else {
             hide()
             resetEdges()
+            if model.mirrorHUD.content != OverlayContent() { model.mirrorHUD.content = OverlayContent() }
             let reason: String
             if !settings.overlayEnabled { reason = "Disabled in Overlay settings" }
             else if c.tft.active { reason = "TFT session · League cards are off" }
@@ -833,6 +845,7 @@ final class OverlayController {
         }
         let detected = liveMoment()
         if preview == .off && model.hudMoment != detected { model.hudMoment = detected }
+        if model.mirrorHUD.moment != detected { model.mirrorHUD.moment = detected }
         let moment = preview != .off ? previewMoment : (testMoment ?? detected)
         let drawMap = preview == .off && moment == .tab && coordinator.settings.showTabMap &&
             !model.editingHUD && !quickHUD.isOpen && tab.gameFrontmost && (mapFrame != nil || testMoment == .tab)

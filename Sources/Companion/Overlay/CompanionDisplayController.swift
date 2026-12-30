@@ -279,9 +279,17 @@ private struct CompanionBoard: View {
                 } else if page != .details { overview }
                 else { league }
                 let rows = model.guideRows(model.tftSession.active,second:true)
-                if !rows.isEmpty {
+                let mirror = model.companionRows()
+                if !rows.isEmpty || !mirror.isEmpty {
                     ScrollView {
-                        LazyVStack { ForEach(rows) { row in GuideTile(row:row) } }
+                        LazyVStack {
+                            ForEach(mirror,id:\.self) { card in
+                                OverlayView(state:model.mirrorHUD,opposite:false,overrideScale:1).row(card,model.mirrorHUD.content)
+                                    .environment(\.hudScale,1).environment(\.hudOpacity,c.settings.panelOpacity)
+                                    .frame(width:LeagueTheme.moduleWidth)
+                            }
+                            ForEach(rows) { row in GuideTile(row:row) }
+                        }
                     }.frame(width:244)
                 }
             }

@@ -54,14 +54,14 @@ private struct TFTMenu:View {
                     ForEach(ref.book.decks.filter { deck in
                         model.coordinator.settings.tftFavorites.contains(String(ref.catalog?.sourceSet ?? 0)+"/"+deck.id)
                     }.prefix(5)) { deck in
-                        Button { ref.book.select(deck); ref.enabled = true; ref.book.page = 1 } label: {
+                        Button { ref.toolTab = 0; ref.book.select(deck); ref.enabled = true; ref.book.page = 1 } label: {
                             if let member = deck.core.first { TFTPortrait(unit:member.unit,size:22) }
                             else { Text(String(deck.name.prefix(4))) }
                         }.help(deck.name)
                     }
                     Button { ref.toolsOpen = false } label: { Image(systemName:"xmark.circle.fill").font(.title2) }
                 }.buttonStyle(.plain).padding(10)
-                TFTWorkspace(model:model)
+                TFTWorkspace(model:model,inGame:true)
             } else {
                 Button { ref.toolsOpen = true } label: {
                     Image(systemName:"gearshape.fill").font(.title2).frame(width:42,height:42)

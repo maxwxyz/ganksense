@@ -8,7 +8,6 @@ struct TFTTableView: View {
     @State private var slot:Int?
     @State private var group = 0
     @State private var search = ""
-    @State private var comparison = ""
     @State private var item = ""
     @State private var cost = 1
     @State private var income = 0
@@ -244,11 +243,11 @@ struct TFTTableView: View {
     @ViewBuilder private var pivot:some View {
         if let deck {
             Text(deck.name).bold()
-            Picker(t("Compare","Vergleich"),selection:$comparison) {
+            Picker(t("Compare","Vergleich"),selection:bind(\.compare)) {
                 Text("—").tag("")
                 ForEach(book.decks) { Text($0.name).tag($0.id) }
             }
-            if let other = book.decks.first(where:{$0.id == comparison}) {
+            if let other = book.decks.first(where:{$0.id == table.compare}) {
                 ForEach(table.pivot(deck,other:other),id:\.self) { Text($0) }
             }
             Picker("Item",selection:$item) {
