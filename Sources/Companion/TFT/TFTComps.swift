@@ -541,8 +541,9 @@ func renderTFTChecks(_ capture: HUDCapture, model:AppModel) throws {
     ref.table = sample
     try capture.write("tft-overlay") {
         HStack(spacing:32) {
-            TFTTableView(model:model,catalog:catalog).padding().frame(width:660,height:730,alignment:.top)
-                .clipped().background(.background)
+            ScrollView {
+                TFTTableView(model:model,catalog:catalog).padding()
+            }.frame(width:660,height:730).background(.background)
             TFTCompactDeck(deck:deck,book:book).frame(width:260)
         }.frame(width:capture.size.width - 160,alignment:.trailing)
     }
