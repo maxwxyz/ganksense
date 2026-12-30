@@ -1,0 +1,51 @@
+name: Preview 12 upstream branch checks
+on:
+  push:
+    branches: [ci/preview12-ports]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {port: p12-hud, sha: "22da3ed3aca9f0db44d5391fc6bc95bf87e5aa0c"}
+    name: macOS ${{ matrix.port }}
+    runs-on: macos-26-intel
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - run: swift build
+      - run: ./scripts/test.sh
+      - name: Render the eight fixture scenes at five sizes and both appearances
+        run: |
+          "$(swift build --show-bin-path)/ganksense" --demo --render-checks "$RUNNER_TEMP/screens"
+          test "$(find "$RUNNER_TEMP/screens" -name '*.png' | wc -l)" -eq 80
+          swift scripts/check-render.swift "$RUNNER_TEMP"/screens/quick-*.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: screens-${{ matrix.port }}
+          path: ${{ runner.temp }}/screens
+          if-no-files-found: error
+  core:
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - {port: p12-hud, sha: "22da3ed3aca9f0db44d5391fc6bc95bf87e5aa0c"}
+    name: Linux ${{ matrix.port }}
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - run: swift test --no-parallel
