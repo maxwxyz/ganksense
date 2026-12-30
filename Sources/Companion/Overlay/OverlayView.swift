@@ -32,6 +32,10 @@ struct OverlayContent: Equatable {
     var timers = [BuffReading]()
     var soul: String?
     var nextLabel: String?
+    var partIcons = [URL]()
+    var jungleIcon: URL?
+    var language = "en"
+    var report: String?
 
     var isEmpty: Bool {
         timers.isEmpty && insights == nil && goal == nil && suggestion == nil && adShare == nil && spike == nil && jungler == nil && augments.isEmpty
@@ -115,7 +119,7 @@ final class OverlayState {
         let rows = content.timers.isEmpty ? 0 : 40 + 20 * content.timers.count
         sizes[.timers] = moment == .dead ? 56 : CGFloat(controls + rows + (content.soul == nil ? 0 : 20))
         sizes[.nextBuy] = moment == .shop ? 110 : 64
-        sizes[.shopping] = (sizes[.shopping] ?? 100) + 22
+        sizes[.shopping] = (sizes[.shopping] ?? 100) + (content.partIcons.isEmpty ? 22 : 46)
         sizes[.insights] = 100
         return sizes
     }
@@ -144,12 +148,17 @@ final class OverlayState {
 struct OverlayView: View {
     let state: OverlayState
     let opposite: Bool
-    private var stack: OverlayRails.Stack { opposite ? state.rails.opposite : state.rails.main }
+    var overrideScale: CGFloat?
+    private var stack: OverlayRails.Stack {
+        var stack = opposite ? state.rails.opposite : state.rails.main
+        if let overrideScale { stack.scale = overrideScale }
+        return stack
+    }
     private var alignment: Alignment { OverlayController.alignment(stack.anchor) }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private typealias Module = OverlayModule
+    typealias Module = OverlayModule
 
     private var spring: Animation? { reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 1) }
 
@@ -202,10 +211,11 @@ struct OverlayView: View {
         }
         .environment(\.colorScheme, .dark)
         .allowsHitTesting(false)
+        .environment(\.locale,Locale(identifier:content.language))
     }
 
     @ViewBuilder
-    private func row(_ module: Module, _ c: OverlayContent) -> some View {
+    func row(_ module: Module, _ c: OverlayContent) -> some View {
         switch module {
         case .vision:
             if let guide = c.guide { LaneGuideCard(guide: guide) }
@@ -261,7 +271,10 @@ struct OverlayView: View {
                             .foregroundStyle(s.costRemaining == 0 ? LeagueTheme.teal : LeagueTheme.gold)
                             .font(LeagueTheme.body(12 * stack.scale, .medium))
                     }
-                    Text(c.nextLabel ?? s.next.name).font(LeagueTheme.title(14 * stack.scale, .semibold)).lineLimit(1)
+                    HStack(spacing:6 * stack.scale) {
+                        if let url = c.nextIconURL { ItemIcon(url:url,size:21 * stack.scale,itemName:c.nextLabel ?? s.next.name) }
+                        Text(c.nextLabel ?? s.next.name).font(LeagueTheme.title(14 * stack.scale, .semibold)).lineLimit(1)
+                    }
                     if state.moment == .shop, let why = c.plan?.why ?? s.reasons.first {
                         Text(why).font(LeagueTheme.body(12 * stack.scale)).lineLimit(2)
                     }
@@ -287,13 +300,22 @@ struct OverlayView: View {
             }
         case .jungler:
             if let jungler = c.jungler {
-                JunglerRow(status: jungler)
-                    .alertCountdown(countdown(.jungler), color: LeagueTheme.muted)
+                HStack(spacing:4) {
+                    if let url = c.jungleIcon { ItemIcon(url:url,size:22 * stack.scale,itemName:jungler.champion) }
+                    JunglerRow(status: jungler)
+                }.alertCountdown(countdown(.jungler), color: LeagueTheme.muted)
             }
         case .shopping:
             VStack(alignment: .leading, spacing: 3 * stack.scale) {
                 if let gold = c.insights?.gold {
                     Text("Shopping · \(gold)g").font(LeagueTheme.title(14 * stack.scale)).foregroundStyle(LeagueTheme.gold)
+                }
+                if !c.partIcons.isEmpty {
+                    HStack(spacing:4) {
+                        ForEach(Array(c.partIcons.enumerated()),id:\.offset) { part in
+                            ItemIcon(url:part.element,size:19 * stack.scale)
+                        }
+                    }
                 }
                 ForEach(Array(c.shopping.enumerated()), id: \.offset) { line in
                     Text(line.element).font(.system(size: 12 * stack.scale, weight: .medium))

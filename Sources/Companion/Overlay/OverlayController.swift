@@ -12,6 +12,7 @@ final class OverlayController {
     private let state = OverlayState()
     private lazy var panel = OverlayPanel(state: state, opposite: false)
     private lazy var otherPanel = OverlayPanel(state: state, opposite: true)
+    private lazy var controls = HUDControls(model:model,state:state) { [weak self] in self?.quickCommand(.menu) }
     private var previewARAM = false
     private var previewMoment = OverlayMoment.tab
 
@@ -59,7 +60,7 @@ final class OverlayController {
         tab.onChange = { [weak self] held in
             guard let self else { return }
             self.tabHeld = held
-            if held { self.model.lastTab = .now }
+            if held { self.model.lastTab = .now; self.model.feedback("Tab") }
             self.model.companionTabHeld = held
             AppLog.app.notice("Tab \(held ? "held" : "released", privacy: .public)")
             self.refreshActive()
@@ -71,10 +72,16 @@ final class OverlayController {
         model.clearOverlayPin = { [weak self] in
             self?.state.temporaryPin = nil
         }
-        tab.quickOpen = { [weak self] in self?.quickHUD.isOpen ?? false }
-        tab.onMark = { [weak self] crest, action in self?.coordinator.markBuff(crest, action) }
+        tab.quickOpen = { [weak self] in self?.quickHUD.isOpen == true || self?.model.editingHUD == true }
+        tab.onUnavailable = { [weak self] keys in
+            if !keys.isEmpty { self?.model.unregisteredKeys = keys }
+        }
+        tab.onMark = { [weak self] crest, action in
+            self?.coordinator.markBuff(crest,action)
+            self?.model.feedback(crest.rawValue)
+        }
         tab.onPointer = { [weak self] in self?.samplePointer() }
-        tab.onMarkLane = { [weak self] mark in self?.coordinator.markLane(mark) }
+        tab.onMarkLane = { [weak self] mark in self?.coordinator.markLane(mark); self?.model.feedback(mark.rawValue) }
         tab.onShopChange = { [weak self] in self?.update() }
         tab.onFrontmostChange = { [weak self] in
             guard let self else { return }
@@ -158,6 +165,7 @@ final class OverlayController {
         if feed == .frozen, shown, settings.overlayEnabled, !model.popoverOpen, preview == .off {
             tab.syncFrontmost()
             if tab.gameFrontmost {
+                controls.freeze()
                 frozen = true
                 tab.paused = true
                 for window in [panel, otherPanel] where window.isVisible { window.alphaValue = 0.55 }
@@ -171,6 +179,7 @@ final class OverlayController {
             for window in [panel, otherPanel] where window.isVisible { window.alphaValue = 1 }
         }
         tab.bindings = settings.shortcutKeys
+        tab.modifiers = settings.markModifiers
         if let snapshot = c.snapshot { tab.updateDeath(snapshot.localPlayerDead) }
         let running = feed == .live && !model.popoverOpen
         let liveVisible = running && settings.overlayEnabled
@@ -192,6 +201,14 @@ final class OverlayController {
         let pointer = liveVisible && settings.clickToPin
         let lane = liveVisible && settings.laneShortcuts && c.snapshot?.isHowlingAbyss == false
         let quick = settings.quickHUD && !c.tft.active
+        let gameActive = running && tab.gameFrontmost && preview == .off && !c.tft.active
+        if !gameActive || !quick {
+            controls.close()
+            if model.editingHUD { model.editingHUD = false }
+        } else if let area = targetArea() {
+            controls.refresh(area)
+            if model.editingHUD { quickHUD.close() }
+        }
         if !quick || !running || !tab.gameFrontmost || preview != .off { quickHUD.close() }
         tab.setActive(preview == .off && running && TabGate.isActive(
             phase: c.phase, hasActiveSnapshot: TabGate.isActiveSnapshot(c.snapshot),
@@ -222,11 +239,22 @@ final class OverlayController {
                 jungler: c.jungleIndicator,
                 augments: snapshot.isHowlingAbyss ? c.augments : [],
                 goldLead: c.goldLead)
+            content.language = c.uiLanguage
+            if !settings.artEnabled { content.nextIconURL = nil; content.thenIconURL = nil }
+            else if let j = JunglerTracker.enemyJungler(in:snapshot) {
+                content.jungleIcon = model.championIconURL(id:j.championID)
+            }
             if let suggestion = c.suggestion, let catalog = c.itemCatalog, let me = snapshot.me {
                 content.nextLabel = c.displayItem(suggestion.next)
                 let gold = snapshot.activePlayer?.currentGold ?? 0
                 let parts = ShoppingPlan.components(target: suggestion.next.id, catalog: catalog,
                                                     inventory: me.items.map(\.itemID))
+                if settings.artEnabled {
+                    let budget = Int(exactly:gold.rounded(.down)) ?? 0
+                    let selected = ShoppingPlan.affordable(parts,gold:budget)
+                    let purchase = suggestion.costRemaining == 0 ? [suggestion.next] : (selected.isEmpty ? parts : selected)
+                    content.partIcons = purchase.prefix(4).compactMap { model.itemIconURL($0.id) }
+                }
                 if suggestion.costRemaining == 0 { content.shopping = ["Can buy now · " + c.displayItem(suggestion.next)] }
                 else {
                     let budget = Int(exactly: gold.rounded(.down)) ?? 0
@@ -295,6 +323,7 @@ final class OverlayController {
             return
         }
         if command == .menu {
+            if model.editingHUD { model.editingHUD = false; return }
             if quickHUD.isOpen { quickHUD.close() }
             else if let area = targetArea() { quickHUD.open(in: area.visible) }
             return
@@ -401,7 +430,8 @@ final class OverlayController {
             }
         }
         let screen = NSScreen.screens.first { GameScreen.displayID($0) == area.display }
-        let rails = OverlayRails(cards: state.visibleCards,
+        let detached = preview == .off ? controls.detached(in:area) : []
+        let rails = OverlayRails(cards: state.visibleCards.filter { !detached.contains($0) },
                                 placements: placements,
                                 anchor: settings.overlayCorner, visible: area.visible,
                                 requestedScale: CGFloat(settings.overlayScale) * Self.screenFactor(area),
@@ -543,7 +573,7 @@ final class OverlayController {
         let marked = state.content.spike != nil
         set(\.choices, settings.cardMoments)
         set(\.opacity, settings.panelOpacity)
-        if full || hasPin || marked || !alertTimers.isEmpty {
+        if full || hasPin || marked || !alertTimers.isEmpty || !state.visibleCards.isEmpty {
             collapseTask?.cancel(); collapseTask = nil
             var transaction = Transaction()
             transaction.disablesAnimations = raise
