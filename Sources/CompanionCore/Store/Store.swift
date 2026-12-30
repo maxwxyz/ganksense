@@ -115,7 +115,7 @@ public struct Settings: Codable, Sendable, Equatable {
     }
 
     package func isPinned(_ module: OverlayModule) -> Bool {
-        sourceEnabled(module) && persistentCards.contains(module)
+        isSelected(module, for: .alive)
     }
 
     private func sourceEnabled(_ module: OverlayModule) -> Bool {
@@ -139,7 +139,9 @@ public struct Settings: Codable, Sendable, Equatable {
     }
 
     package mutating func togglePin(_ module: OverlayModule) {
-        if isPinned(module) {
+        let remove = isPinned(module)
+        if module == .spike { cardMoments["alive.spike"] = !remove }
+        if remove {
             persistentCards.remove(module)
         } else {
             persistentCards.insert(module)

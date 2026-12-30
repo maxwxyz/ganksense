@@ -30,7 +30,12 @@ final class TabWatcher {
     private var shop = ShopShortcut()
     var onShopClick: ((CGPoint) -> Void)?
     var shopOpen: Bool { shop.open }
-    var onShopChange: (() -> Void)?
+    enum ShopTrigger: String {
+        case key = "Shop key"
+        case button = "Gold counter"
+        case menu = "Shop now"
+    }
+    var onShopChange: ((ShopTrigger) -> Void)?
     var onMarkLane: ((LaneMark) -> Void)?
     var onPointer: (() -> Void)?
     var onQuickCommand: ((QuickHUDShortcut.Command) -> Void)?
@@ -41,9 +46,9 @@ final class TabWatcher {
     private var quickKeys = QuickHUDShortcut()
     private var watchQuick = false
 
-    func showShop() {
+    func showShop(from trigger: ShopTrigger) {
         shop.show(now: ProcessInfo.processInfo.systemUptime)
-        onShopChange?()
+        onShopChange?(trigger)
     }
     private var watchLane = false
     private var pointerMonitor: Any?
@@ -82,7 +87,7 @@ final class TabWatcher {
                 let modified = !event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty
                 let before = self.shop.open
                 self.shop.press(key, modified: modified, timestamp: event.timestamp)
-                if self.shop.open != before { self.onShopChange?() }
+                if self.shop.open != before { self.onShopChange?(.key) }
             }
         }
     }
@@ -265,7 +270,7 @@ final class TabWatcher {
             shop.sample(p: down(bindings["Shop"] ?? kVK_ANSI_P), escape: down(kVK_Escape),
                         enter: down(kVK_Return) || down(kVK_ANSI_KeypadEnter),
                         modified: modified, now: ProcessInfo.processInfo.systemUptime)
-            if wasOpen != shop.open { onShopChange?() }
+            if wasOpen != shop.open { onShopChange?(.key) }
         }
         guard watchTab else { return }
         let (tabDown, modifierDown) = simulate ? simulatedSample() : sample()

@@ -8209,6 +8209,54 @@
           }
         }
       }
+    },
+    "Shop key": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop key"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop-Taste"
+          }
+        }
+      }
+    },
+    "Gold counter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gold counter"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goldanzeige"
+          }
+        }
+      }
+    },
+    "If the key is missed, try holding it briefly or check Input Monitoring in macOS Privacy & Security. You can also use Shop now in the HUD menu.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the key is missed, try holding it briefly or check Input Monitoring in macOS Privacy & Security. You can also use Shop now in the HUD menu."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halte die Taste kurz gedrückt oder prüfe in macOS unter „Datenschutz & Sicherheit“ die Eingabeüberwachung. Im HUD-Menü kannst du auch „Einkauf zeigen“ wählen."
+          }
+        }
+      }
     }
   }
 }

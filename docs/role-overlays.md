@@ -61,7 +61,7 @@ The separate jungler row shows the game time and age of a confirmed takedown or 
 
 ## Shop budget and build choices
 
-Use the configured shop key or **Gear → HUD → Shop now**. For the fixed gold counter, choose **Set gold button…** and click the middle of the gold amount within eight seconds. The helper accepts a point in the bottom quarter of the playfield. A saved point follows a moved window of the same size and map type. Set it again after changing the HUD, map type or window size. **Forget position** clears it. It cannot identify a moving merchant or see League's shop window. Escape dismisses the view and a 20-second timeout covers mouse-only closes. The scoreboard and death take precedence. Check **Settings → Status → Last shopping view request** and **Cards by view** if nothing appears.
+Use the configured shop key or **Gear → HUD → Shop now**. For the fixed gold counter, choose **Set gold button…** and click the middle of the gold amount within eight seconds. The helper accepts a point in the bottom quarter of the playfield. A saved point follows a moved window of the same size and map type. Set it again after changing the HUD, map type or window size. **Forget position** clears it. It cannot identify a moving merchant or see League's shop window. Escape dismisses the view and a 20-second timeout covers mouse-only closes. The scoreboard and death take precedence. Check **Settings → Status → Last shopping view request** for the most recent source and time, then **Cards by view** for the visibility decision.
 
 The shop selects a combination of unowned recipe parts within one gold budget. An earlier recipe branch wins a tie. A queued item can become **Currently unavailable** after a purchase or a build change. It stays in the queue until you buy or remove it, switch players or leave the match.
 
@@ -91,7 +91,7 @@ In **Gear → Cards** select Lane, Shop, Death or Tab and click a row to change 
 
 The [26.1 patch notes](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) cover the [Swiftplay](https://wiki.leagueoflegends.com/en-us/Swiftplay) changes. Baron first spawns at 20 minutes in Classic and 12 in Swiftplay. In Swiftplay two elemental kills on one team give soul, only two elemental dragons spawn in total, and Elder replaces any remaining dragon at 15 minutes. A zero countdown means the public schedule says the objective is due. Missed events may make this inaccurate. Crest pickups always require your mark. No enemy cooldown is tracked.
 
-The HUD has one brief event slot. It can show a public objective, a numbers advantage, a component crossing the wallet threshold, a lane or jungle spike, or a remembered OP.GG skill priority when a point is unspent. The priority is the matching draft order. Disable this hint with Skill priority. No keystroke or ping is sent.
+The HUD has one brief event slot. Turn **Spike** off under **Gear → Cards → Lane** to suppress it. It can show a public objective, a numbers advantage, a component crossing the wallet threshold, a lane or jungle spike, or a remembered OP.GG skill priority when a point is unspent. The priority is the matching draft order. Disable this hint with Skill priority. No keystroke or ping is sent.
 
 CI exports fixture renders in the macos-preview-screens artifact. These are isolated SwiftUI views with neutral backgrounds. Check them against League on hardware before treating them as proof of window visibility.
 

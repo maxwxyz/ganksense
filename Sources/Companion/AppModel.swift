@@ -36,7 +36,7 @@ final class AppModel {
     /// A filtered foreground-game hold shared by the HUD and both companion windows.
     var companionTabHeld = false
     var lastTab: Date?
-    var lastShop: Date?
+    var lastShop: (date: Date, source: TabWatcher.ShopTrigger)?
     var unregisteredKeys = [String]()
     var lastControl = ""
     var controlExpires = Date.distantPast

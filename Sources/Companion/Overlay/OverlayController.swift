@@ -94,10 +94,10 @@ final class OverlayController {
         }
         tab.onPointer = { [weak self] in self?.samplePointer() }
         tab.onMarkLane = { [weak self] mark in self?.coordinator.markLane(mark); self?.model.feedback(mark.rawValue) }
-        tab.onShopChange = { [weak self] in
+        tab.onShopChange = { [weak self] trigger in
             guard let self else { return }
             if self.tab.shopOpen {
-                self.model.lastShop = .now
+                self.model.lastShop = (.now, trigger)
                 self.coordinator.scout.dismissOpening()
             }
             self.update()
@@ -222,13 +222,16 @@ final class OverlayController {
         let lane = liveVisible && settings.laneShortcuts && c.snapshot?.isHowlingAbyss == false
         let quick = settings.quickHUD && !c.tft.active
         let gameActive = running && tab.gameFrontmost && preview == .off && !c.tft.active
-        if !gameActive || !quick || !shopEnabled || model.editingHUD ||
-            ProcessInfo.processInfo.systemUptime >= (learnShopUntil ?? 0) {
+        if !gameActive || !quick || !shopEnabled || model.editingHUD {
             learnShopUntil = nil
+        } else if let end = learnShopUntil, ProcessInfo.processInfo.systemUptime >= end {
+            learnShopUntil = nil
+            model.feedback("Position not saved")
         }
         let watchButton = gameActive && shopEnabled && (learnShopUntil != nil || settings.shopButton != nil)
         let gameArea = gameActive && (quick || watchButton) ? targetArea() : nil
-        shopClickArea = watchButton ? gameArea?.visible : nil
+        // Toggling the Dock can change visibleFrame without moving the game's gold counter.
+        shopClickArea = watchButton ? gameArea?.frame : nil
         if !gameActive || !quick {
             controls.close()
             if model.editingHUD { model.editingHUD = false }
@@ -374,7 +377,7 @@ final class OverlayController {
         case .shop:
             guard settings.overlayEnabled, settings.showShopOverlay else { return }
             quickHUD.close()
-            tab.showShop()
+            tab.showShop(from: .menu)
             return
         }
         coordinator.updateSettings(settings)
@@ -419,7 +422,7 @@ final class OverlayController {
         } else {
             guard settings.shopButton?.matches(point, in: area, aram: snapshot.isHowlingAbyss) == true else { return }
         }
-        tab.showShop()
+        tab.showShop(from: .button)
     }
 
     /// Only observe the button while the game is foreground and the HUD is visible.
@@ -882,9 +885,42 @@ private final class OverlayPanel: GamePanel {
 
 #if DEBUG
 extension OverlayController {
+    /// Exercise consecutive edits on one live HUD state. Separate static
+    /// screenshots cannot catch stale lane pins after switching views.
+    private func checkCardChanges(_ sample: OverlayPreview) throws {
+        let hud = OverlayState()
+        hud.content = content(from: sample)
+        hud.content.spike = nil
+        hud.content.jungler = JunglerStatus(champion: "Vi", state: .noReport)
+        var settings = AppSettings()
+        func check(_ moment: OverlayMoment, _ expected: Set<OverlayModule>) throws {
+            hud.moment = moment
+            hud.pinned = settings.persistentCards
+            hud.choices = settings.cardMoments
+            guard Set(hud.visibleCards) == expected else {
+                print("Unexpected HUD selection", moment, hud.visibleCards)
+                throw CocoaError(.fileReadCorruptFile)
+            }
+        }
+        try check(.alive, [.nextBuy, .jungler])
+        settings.select(.vision, for: .alive, enabled: true)
+        try check(.alive, [.nextBuy, .jungler, .vision])
+        settings.select(.nextBuy, for: .alive, enabled: false)
+        try check(.alive, [.jungler, .vision])
+        try check(.shop, [.shopping, .nextBuy])
+        try check(.alive, [.jungler, .vision])
+        settings.select(.nextBuy, for: .alive, enabled: true)
+        try check(.alive, [.nextBuy, .jungler, .vision])
+        settings.select(.vision, for: .alive, enabled: false)
+        settings.select(.jungler, for: .alive, enabled: false)
+        settings.select(.nextBuy, for: .alive, enabled: false)
+        try check(.alive, [])
+    }
+
     /// Render production views using bundled fixtures only. No live client or screen capture.
     func renderChecks(at directory: URL) async throws {
         guard model.isDemo, let sample = await PreviewData.overlay() else { throw CocoaError(.fileReadCorruptFile) }
+        try checkCardChanges(sample)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         for size in [CGSize(width:1440,height:900), CGSize(width:1920,height:1080),
                      CGSize(width:1512,height:982), CGSize(width:2560,height:1440), CGSize(width:3440,height:1440)] {

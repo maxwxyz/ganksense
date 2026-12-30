@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreGraphics
 import CompanionCore
 
 struct OverlayDiagnosticsView: View {
@@ -26,9 +27,18 @@ struct OverlayDiagnosticsView: View {
             }.padding(.vertical, 8)
             RowDivider()
             LabeledContent("Last shopping view request") {
-                if let time = model.lastShop { Text(time, style: .time) }
-                else { Text("None yet") }
+                if let last = model.lastShop {
+                    HStack {
+                        Text(LocalizedStringKey(last.source.rawValue))
+                        Text(last.date, style: .time)
+                    }
+                } else { Text("None yet") }
             }.padding(.vertical, 8)
+            if model.coordinator.settings.showShopOverlay && !CGPreflightListenEventAccess() {
+                Text("If the key is missed, try holding it briefly or check Input Monitoring in macOS Privacy & Security. You can also use Shop now in the HUD menu.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 8)
+            }
             RowDivider()
             if !diagnostics.cards.isEmpty {
                 DisclosureGroup(model.coordinator.uiLanguage == "de" ? "Karten nach Ansicht" : "Cards by view") {

@@ -35,9 +35,7 @@ final class QuickHUDPanel {
 
     func place(in area: CGRect) {
         guard let window else { return }
-        let width = min(342, area.width)
-        let height = min(426, max(1, area.height - 32))
-        let frame = CGRect(x: max(area.minX, area.maxX - width - 18), y: area.midY - height / 2, width: width, height: height)
+        let frame = HUDPlacement.quickPanel(in: area, railWidth: LeagueTheme.moduleWidth + 2 * OverlayLayout.shadowPadding)
         if window.frame != frame { window.setFrame(frame, display: true) }
         // A full-screen game can cover a panel while AppKit still reports it as visible.
         keepAboveCards()

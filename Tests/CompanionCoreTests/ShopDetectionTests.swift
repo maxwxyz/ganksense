@@ -200,3 +200,38 @@ extension ShopDetectionTests {
         #expect(!shop.open)
     }
 }
+
+extension ShopDetectionTests {
+    @Test func editingCardsDoesNotCoverTheRails() {
+        for size in [CGSize(width: 1440, height: 900), CGSize(width: 1512, height: 982),
+                     CGSize(width: 1920, height: 1080), CGSize(width: 2560, height: 1440),
+                     CGSize(width: 3440, height: 1440)] {
+            let area = CGRect(origin: CGPoint(x: -size.width, y: -250), size: size)
+            let panel = HUDPlacement.quickPanel(in: area, railWidth: 288)
+            #expect(area.contains(panel))
+            let rails = OverlayRails(cards: [.vision, .timers, .nextBuy, .jungler], placements: [:],
+                anchor: .rightUpper, visible: area, requestedScale: 1.6, width: 260, padding: 14,
+                scoreboard: false, timer: false, heights: [.timers: 90, .nextBuy: 103],
+                reference: [.shopping, .vision, .timers, .nextBuy, .jungler], readable: true)
+            #expect(!panel.intersects(rails.main.frame))
+            #expect(!panel.intersects(rails.opposite.frame))
+        }
+        let tiny = CGRect(x: 0, y: 120, width: 310, height: 330)
+        #expect(tiny.contains(HUDPlacement.quickPanel(in: tiny, railWidth: 288)))
+    }
+
+    @Test func aLaneAlertRespectsAnExplicitOptOutAndCanReturn() throws {
+        var settings = Settings()
+        func alert() -> [OverlayModule] {
+            OverlayMoment.alive.cards(preset: .standard, ordered: [], pins: settings.persistentCards,
+                                      available: [.spike], custom: settings.cardMoments, alert: true)
+        }
+        #expect(alert() == [.spike])
+        #expect(settings.isSelected(.spike, for: .alive))
+        settings.select(.spike, for: .alive, enabled: false)
+        settings = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(settings))
+        #expect(alert().isEmpty)
+        settings.select(.spike, for: .alive, enabled: true)
+        #expect(alert() == [.spike])
+    }
+}

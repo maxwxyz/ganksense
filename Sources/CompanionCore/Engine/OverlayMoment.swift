@@ -70,7 +70,11 @@ public enum OverlayMoment: String, Sendable, Equatable {
 
     package func includes(_ module: OverlayModule, preset: OverlayPreset, pins: Set<OverlayModule>,
                           custom: [String: Bool]) -> Bool {
-        if self == .alive { return pins.contains(module) }
+        if self == .alive {
+            // The one short event slot is enabled until explicitly turned off.
+            if module == .spike { return custom["alive.spike"] ?? true }
+            return pins.contains(module)
+        }
         return custom[rawValue + "." + module.rawValue] ?? (pins.contains(module) || modules(preset).contains(module))
     }
 
@@ -84,8 +88,9 @@ public enum OverlayMoment: String, Sendable, Equatable {
         case .dead: 4
         case .tab: preset == .everything ? Int.max : 6
         }
-        let order = OverlayModule.ordered(ordered).filter {
-            available.contains($0) && includes($0, preset: preset, pins: pins, custom: custom)
+        let order = OverlayModule.ordered(ordered).filter { card in
+            if self == .alive, card == .spike, !alert, !pins.contains(card) { return false }
+            return available.contains(card) && includes(card, preset: preset, pins: pins, custom: custom)
         }
         let pinned = order.filter { pins.contains($0) }
         let rest = order.filter { !pins.contains($0) }
@@ -103,7 +108,6 @@ public enum OverlayMoment: String, Sendable, Equatable {
            let index = result.lastIndex(where: { $0 != .jungler }) {
             result[index] = purchase
         }
-        if alert, available.contains(.spike), !result.contains(.spike) { result.append(.spike) }
         return result
     }
 }
