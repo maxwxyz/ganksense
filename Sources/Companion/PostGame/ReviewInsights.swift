@@ -25,6 +25,24 @@ struct ReviewInsights: View {
                 }
             }
         }
+        let rows = Checkpoints.rows(record,history:history)
+        if !rows.isEmpty {
+            VStack(alignment:.leading,spacing:6) {
+                Text("Same role and queue · Last 20").leagueLabel()
+                Grid(alignment:.trailing,horizontalSpacing:12,verticalSpacing:6) {
+                    GridRow {
+                        Text("Min"); Text("CS"); Text("Gold ≈"); Text("Vision"); Text("Deaths"); Text("KP %")
+                    }.foregroundStyle(LeagueTheme.gold)
+                    ForEach(rows) { row in
+                        GridRow {
+                            Text(String(row.id))
+                            ForEach(row.values.indices,id:\.self) { i in Text(row.values[i]) }
+                        }
+                    }
+                }.monospacedDigit().font(LeagueTheme.body(12))
+                Text("Differences from your average appear with at least five samples.").font(.caption)
+            }
+        }
         if let pace { PaceChart(timeline: pace) }
         let findings = GameReview.findings(for: record, history: history)
         if !findings.isEmpty {

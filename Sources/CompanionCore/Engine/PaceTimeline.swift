@@ -6,12 +6,21 @@ public struct PaceSample: Equatable, Codable, Sendable {
     var cs: Int?
     var gold: Int?
     var vision: Int?
+    var kp: Int? = nil
+    var deaths: Int? = nil
 
     static func reading(_ snapshot: LiveGameSnapshot, me: Player, catalog: ItemCatalog?) -> Self {
-        Self(cs: me.hasCreepScore ? me.scores.creepScore : nil,
+        let team = [me] + snapshot.allies
+        let kills = team.reduce(0.0) { $0 + Double($1.scores.kills) }
+        let takedowns = Double(me.scores.kills) + Double(me.scores.assists)
+        let reliable = team.count == 5 && team.allSatisfy { $0.hasKills && $0.scores.kills >= 0 } &&
+            me.hasTakedowns && kills > 0 && (0...kills).contains(takedowns)
+        return Self(cs: me.hasCreepScore ? me.scores.creepScore : nil,
              gold: FarmCheckpoint.gold(snapshot, me, catalog),
              vision: me.hasWardScore && (0...10000).contains(me.scores.wardScore)
-                 ? Int(me.scores.wardScore.rounded(.down)) : nil)
+                 ? Int(me.scores.wardScore.rounded(.down)) : nil,
+             kp: reliable ? Int((100 * takedowns / kills).rounded()) : nil,
+             deaths: me.hasDeaths && (0...1000).contains(me.scores.deaths) ? me.scores.deaths : nil)
     }
 
     subscript(_ metric: PaceMetric) -> Int? {

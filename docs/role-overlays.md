@@ -8,7 +8,7 @@ Turning on **Show enemy jungler line** pins it in lane. Use the matrix for Tab, 
 
 The loading card shows each player before all ranks arrive. It closes at 0:12 on the game clock or earlier when you use the scoreboard, shop view or in-game settings. Opening another app hides it. If you connect later, hold the scoreboard key to see the teams in the companion window.
 
-On the team rows, **55% (40)** means 22 wins in 40 ranked Solo/Duo games this season. **↑3** and **↓3** mean three recent Rift wins or losses in a row. These streaks use qualifying Rift games in the last 20 client matches, excluding remakes. They may include several Rift queues. The season percentage needs both win and loss counts. A missing rank or unreliable identity leaves the corresponding value blank. These views reuse the in-memory roster and request no additional OP.GG data.
+On the team rows, **55% (40)** means 22 wins in 40 ranked Solo/Duo games this season. **↑3** and **↓3** mean three recent Rift wins or losses in a row. These streaks use qualifying Rift games in the last 20 client matches, excluding remakes. They may include several Rift queues. The season percentage requires a positive loss count because an omitted count can look like an undefeated season. The W/L strip starts with the latest result. Recent percentages use up to 10 and 20 eligible matches and include the actual sample size. Champion results use that same sample. A missing rank or unreliable identity leaves the corresponding value blank. These views reuse the in-memory roster and request no additional OP.GG data.
 
 ## Read the card
 
@@ -87,7 +87,7 @@ A recent objective event and a manual mark are location evidence. A fight involv
 | Standard Tab | Team item comparison, damage, timers, item and jungle | 6 |
 | Everything Tab | All available cards | Space permitting |
 
-In **Gear → Cards** select Lane, Shop, Death or Tab and click a row to change that view. Lane choices and temporary scoreboard pins stay out of the other views. Each side fits cards independently at a readable size. The current view shows which cards are waiting for data or space. A goal needs a configured target, some cards need a specific mode, and an event alert only has content during a trigger. Set the minimap side, League HUD scale and background opacity under Display. Increased Contrast takes precedence.
+In **Gear → Cards** select Lane, Shop, Death or Tab and click a row to change that view. Lane choices and temporary scoreboard pins stay out of the other views. Each side fits cards independently at a readable size. The current view shows which cards are waiting for data or space. A goal needs a configured target, some cards need a specific mode, and an event alert only has content during a trigger. Use Display to set opacity or override automatic sizing by switching off the local reader. [Calibrate the minimap](preview13-checklist.md) for precise notes. Increased Contrast takes precedence.
 
 The [26.1 patch notes](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) cover the [Swiftplay](https://wiki.leagueoflegends.com/en-us/Swiftplay) changes. Baron first spawns at 20 minutes in Classic and 12 in Swiftplay. In Swiftplay two elemental kills on one team give soul, only two elemental dragons spawn in total, and Elder replaces any remaining dragon at 15 minutes. A zero countdown means the public schedule says the objective is due. Missed events may make this inaccurate. Crest pickups always require your mark. No enemy cooldown is tracked.
 

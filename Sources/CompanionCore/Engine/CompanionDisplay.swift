@@ -7,7 +7,7 @@ package enum CompanionDisplay {
     package static func page(phase: AppPhase, connected: Bool, automatic: Bool,
                              details: Bool, tabHeld: Bool) -> Page {
         if phase == .inGame && connected && tabHeld { return .scoreboard }
-        if phase == .inGame || phase == .client(.champSelect) {
+        if phase == .inGame || phase == .client(.champSelect) || phase == .client(.inProgress) {
             return !automatic && details ? .details : .overview
         }
         return .details

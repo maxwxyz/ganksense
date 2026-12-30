@@ -46,7 +46,7 @@ final class CompanionDisplayController {
     private func eligible(_ c: Coordinator) -> Bool {
         guard !c.settings.companionDisplay.isEmpty else { return false }
         if model.tftSession.active { return model.tftSession.phase == .inProgress || model.tftSession.phase == .lobby }
-        return c.phase == .client(.champSelect) || c.phase == .inGame
+        return c.phase == .client(.champSelect) || c.phase == .client(.inProgress) || c.phase == .inGame
     }
     private var observer: NSObjectProtocol?
     private var tracking: Task<Void, Never>?
@@ -188,7 +188,7 @@ private struct ScoutFormLine: View {
     var body: some View {
         HStack(spacing: 5) {
             if let rate = form.percent {
-                Text(verbatim: "\(rate)% (\(form.games))")
+                Text(verbatim: "Solo \(rate)% (\(form.games))")
                     .foregroundStyle(LeagueTheme.text)
                     .help("Solo/Duo season win rate and games played")
             }
@@ -224,7 +224,11 @@ private struct CompanionBoard: View {
         if model.tftSession.active { return "Teamfight Tactics" }
         switch c.phase {
         case .client(.champSelect): return "Champion select"
-        case .inGame: return "Live game"
+        case .client(.inProgress): return "Loading"
+        case .inGame:
+            if page == .scoreboard { return "Scoreboard" }
+            if c.snapshot?.localPlayerDead == true { return "Respawn" }
+            return model.hudMoment == .shop ? "Shopping" : "Live game"
         case .postGame: return "Game review"
         case .client(.matchmaking): return "In queue"
         case .client(.readyCheck): return "Match found"
@@ -290,7 +294,7 @@ private struct CompanionBoard: View {
     /// Keep a predictable reading order and fit the whole overview without scrolling.
     private var overview: some View {
         GeometryReader { proxy in
-            let height: CGFloat = c.phase == .inGame && c.settings.coachEnabled ? 482 : 410
+            let height: CGFloat = c.phase == .inGame ? (page == .scoreboard ? 560 : 530) : 440
             let scale = min(proxy.size.width / 956, proxy.size.height / height)
             Group {
                 if c.phase == .client(.champSelect) {
@@ -309,7 +313,7 @@ private struct CompanionBoard: View {
                             if let tip = c.advisor.matchup?.tip { Text(tip).lineLimit(3) }
                         }.frame(width: 420, alignment: .leading)
                     }
-                } else if c.phase == .inGame, !c.gameClockRunning, let board = c.scout.board {
+                } else if (c.phase == .inGame || c.phase == .client(.inProgress)), !c.gameClockRunning, let board = c.scout.board?.visibleRoster(c.snapshot,catalog:c.championCatalog) {
                     ScoutCard(board: board, loadingRanks: c.scout.loadingRanks,
                               iconURL: { model.coordinator.settings.artEnabled ? model.championIconURL(key: $0) : nil },
                               championName: { c.championCatalog?.champion(key: $0)?.name },
@@ -318,6 +322,7 @@ private struct CompanionBoard: View {
                     VStack(alignment:.leading,spacing:6) {
                         if let analysis = c.roleAnalysis(snapshot) { analysisBar(analysis, snapshot) }
                         if page == .scoreboard { scoreboard(snapshot) }
+                        else if snapshot.localPlayerDead || model.hudMoment == .shop { resetScene(snapshot) }
                         else { compactGame(snapshot) }
                     }
                 } else {
@@ -349,6 +354,45 @@ private struct CompanionBoard: View {
                 Text(analysis.risk).foregroundStyle(LeagueTheme.teal)
             }.frame(maxWidth:.infinity,alignment:.leading)
         }.font(LeagueTheme.body(13,.medium)).lineLimit(2).padding(8).leaguePanel()
+    }
+
+    private func resetScene(_ snapshot:LiveGameSnapshot) -> some View {
+        HStack(alignment:.top,spacing:12) {
+            VStack(alignment:.leading,spacing:8) {
+                if let info = MatchInsights(snapshot) {
+                    MatchInsightsCard(insights:info,comparison:c.liveComparison,shopping:!snapshot.localPlayerDead)
+                }
+                if let tip = c.liveTip { CoachingCard(tip:tip) }
+                ForEach(Array(c.buffReadings.prefix(5)),id:\.label) { timer in
+                    HStack { GameLabel(timer.label); Spacer(); Text(timer.clock).monospacedDigit() }
+                }
+            }.frame(width:298)
+            VStack(alignment:.leading,spacing:8) {
+                if let buy = c.displaySuggestion {
+                    NextBuyCard(suggestion:buy,iconURL:model.itemIconURL(buy.next.id),
+                                thenIconURL:buy.then.flatMap { model.itemIconURL($0.id) },why:c.teamPlan?.why)
+                    if let catalog = c.itemCatalog, let me = snapshot.me, let gold = snapshot.activePlayer?.currentGold,
+                       let wallet = Int(exactly:gold.rounded(.down)), buy.costRemaining > 0 {
+                        let parts = ShoppingPlan.components(target:buy.next.id,catalog:catalog,inventory:me.items.map(\.itemID))
+                        let now = ShoppingPlan.affordable(parts,gold:wallet)
+                        ForEach(Array((now.isEmpty ? parts : now).prefix(4).enumerated()),id:\.offset) { _,item in
+                            HStack {
+                                if c.settings.artEnabled { ItemIcon(url:model.itemIconURL(item.id),size:21) }
+                                Text(c.displayItem(item)); Spacer(); Text("\(item.cost)g").foregroundStyle(LeagueTheme.gold)
+                            }
+                        }
+                        ForEach(c.shoppingOptions(parts,gold:wallet),id:\.self) { option in
+                            GameLabel(option).font(.caption).foregroundStyle(LeagueTheme.teal)
+                        }
+                    }
+                } else { Text(c.buildStatus) }
+            }.frame(width:298)
+            VStack(alignment:.leading,spacing:8) {
+                if let lead = c.goldLead { GoldLeadCard(lead:lead) }
+                if let plan = c.teamPlan { TeamPlanCard(plan:plan) }
+                if let pace = c.livePace { PaceCard(pace:pace) }
+            }.frame(width:312)
+        }
     }
 
     private func compactGame(_ snapshot: LiveGameSnapshot) -> some View {
@@ -400,7 +444,7 @@ private struct CompanionBoard: View {
 
     /// Two five-player columns and a third column of context. Nothing needs a scroll or focus change.
     private func scoreboard(_ snapshot: LiveGameSnapshot) -> some View {
-        let lookup = ScoutLookup(snapshot.allPlayers, board: c.scout.board)
+        let lookup = ScoutLookup(snapshot.allPlayers, board: c.scout.board?.visibleRoster(snapshot,catalog:c.championCatalog))
         return HStack(alignment: .top, spacing: 12) {
             roster("Your team", players: snapshot.me.map { [$0] + snapshot.allies } ?? [], lookup: lookup)
             roster("Opponents", players: snapshot.enemies, lookup: lookup)
@@ -409,27 +453,31 @@ private struct CompanionBoard: View {
                 if let jungler = c.jungleIndicator {
                     HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
                 }
-                if let plan = c.teamPlan, !plan.equipment.isEmpty {
-                    EquipmentCard(plan: plan)
-                } else if let plan = c.teamPlan {
-                    TeamPlanCard(plan: plan)
-                }
-                if !c.itemQueue.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Purchase queue").leagueLabel(color: LeagueTheme.gold)
-                        ForEach(Array(c.itemQueue.prefix(3)), id: \.id) { item in
-                            HStack {
-                                if c.settings.artEnabled {
-                                    ItemIcon(url:model.itemIconURL(item.id),size:18,itemName:c.displayItem(item))
+                if c.settings.showTabMap && (snapshot.isSummonersRift || snapshot.isPracticeTool) {
+                    MapBoard(model:model)
+                } else {
+                    if let plan = c.teamPlan, !plan.equipment.isEmpty {
+                        EquipmentCard(plan: plan)
+                    } else if let plan = c.teamPlan {
+                        TeamPlanCard(plan: plan)
+                    }
+                    if !c.itemQueue.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Purchase queue").leagueLabel(color: LeagueTheme.gold)
+                            ForEach(Array(c.itemQueue.prefix(3)), id: \.id) { item in
+                                HStack {
+                                    if c.settings.artEnabled {
+                                        ItemIcon(url:model.itemIconURL(item.id),size:18,itemName:c.displayItem(item))
+                                    }
+                                    Text(c.displayItem(item)).lineLimit(1)
+                                    Spacer()
+                                    Text(c.itemOptions.contains(item) ? "\(item.cost)g" : "Currently unavailable").monospacedDigit().foregroundStyle(LeagueTheme.gold)
                                 }
-                                Text(c.displayItem(item)).lineLimit(1)
-                                Spacer()
-                                Text(c.itemOptions.contains(item) ? "\(item.cost)g" : "Currently unavailable").monospacedDigit().foregroundStyle(LeagueTheme.gold)
                             }
                         }
-                    }
-                    .font(LeagueTheme.body(12, .medium)).padding(8).leaguePanel()
-                } else if let goal = c.goalProgress { GoalBadge(progress: goal) }
+                        .font(LeagueTheme.body(12, .medium)).padding(8).leaguePanel()
+                    } else if let goal = c.goalProgress { GoalBadge(progress: goal) }
+                }
             }.frame(width: 304)
         }
     }
@@ -445,7 +493,7 @@ private struct CompanionBoard: View {
             HStack(spacing: 4) {
                 Text(LocalizedStringKey(title)).leagueLabel(color: LeagueTheme.gold, size: 12)
                 Spacer(minLength: 0)
-                Text("Solo/Duo · Streak").font(.caption).foregroundStyle(LeagueTheme.muted)
+                Text("Client · Solo / Rift W–L").font(.caption).foregroundStyle(LeagueTheme.muted)
             }
             if players.isEmpty { Text("Waiting for players").foregroundStyle(LeagueTheme.muted) }
             ForEach(Array(players.prefix(5).enumerated()), id: \.offset) { _, player in
@@ -456,6 +504,7 @@ private struct CompanionBoard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         portrait(player.championID)
+                            .overlay(Circle().stroke(c.snapshot?.focus(player) == true ? LeagueTheme.gold : .clear,lineWidth:2))
                         Text(row.champion).fontWeight(.semibold)
                             .foregroundStyle(row.dead ? LeagueTheme.muted : LeagueTheme.text)
                         Text(row.role).foregroundStyle(LeagueTheme.muted)
@@ -490,11 +539,22 @@ private struct CompanionBoard: View {
                         }
                         Spacer(minLength: 0)
                         if let form { ScoutFormLine(form: form) }
-                    }.frame(height: 23)
+                    }.frame(height: 22)
+                    if let recent = form?.recent {
+                        HStack(spacing:4) {
+                            ResultStrip(recent:recent)
+                            Text(recent.rates).font(.system(size:11,weight:.medium)).monospacedDigit()
+                                .foregroundStyle(LeagueTheme.text)
+                        }
+                    } else if form == nil {
+                        Text("History unavailable").font(.caption).foregroundStyle(LeagueTheme.muted)
+                    }
+
                 }
                 .font(LeagueTheme.body(12, .medium))
                 .lineLimit(1).minimumScaleFactor(0.75)
-                .frame(height: 65).frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 82).frame(maxWidth: .infinity, alignment: .leading)
+                .laneFocus(c.snapshot?.focus(player) == true)
             }
         }
         .padding(10)

@@ -112,12 +112,24 @@ struct InGameSettings: View {
             if shopEnabled {
                 HStack {
                     Button("Set gold button…") { model.learnShopButton?() }
-                    if model.coordinator.settings.shopButton != nil {
-                        Button("Forget position") { model.setting(\.shopButton).wrappedValue = nil }
+                    if model.coordinator.settings.shopButton != nil || model.coordinator.settings.goldProfiles[model.calibrationID] != nil {
+                        Button("Forget position") { model.forgetGoldPosition() }
                     }
                 }
                 Text("Then click the gold counter at the bottom of League within 8 seconds.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            DisclosureGroup("Minimap & League settings") {
+                MapSettings(model:model, inGame:true)
+            }
+            DisclosureGroup("Test HUD · 5 s") {
+                HStack {
+                    Button("Lane") { model.tryHUD?(.alive) }
+                    Button("Shop") { model.tryHUD?(.shop) }
+                    Button("Death") { model.tryHUD?(.dead) }
+                    Button("Tab") { model.tryHUD?(.tab) }
+                }
+                Button("Restart HUD") { model.tryHUD?(nil) }
             }
             Button("Edit layout") { model.editingHUD = true }
             Toggle("Icons",isOn:model.setting(\.artEnabled))
@@ -160,7 +172,7 @@ struct InGameSettings: View {
                         Text(LocalizedStringKey(key.name))
                         Spacer()
                         if disabled { Text("Off").foregroundStyle(.secondary) }
-                        Text(verbatim:HUDKeys.label(key,settings)).monospaced()
+                        Text(verbatim:HUDKeys.label(key,settings,resolved:model.resolvedHUDKeys)).monospaced()
                     }.font(.callout)
                 }
                 HUDKeysEditor(model:model)

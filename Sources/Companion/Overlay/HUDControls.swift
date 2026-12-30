@@ -159,6 +159,13 @@ private final class GearHandle:NSView {
         for w in [gear,canvas,toast] where w.isVisible { w.orderOut(nil) }
         expiry?.cancel()
     }
+    func invalidateCanvas() {
+        guard !model.editingHUD else { return }
+        canvas.orderOut(nil)
+        canvas.contentView = nil
+        state.canvasStamp = ""
+        surface = .zero
+    }
     func freeze() {
         canvas.alphaValue = 0.55
         canvas.ignoresMouseEvents = true
@@ -171,7 +178,7 @@ private final class GearHandle:NSView {
         let id = area.display ?? 0
         key = "\(id)-\(Int(rect.width))x\(Int(rect.height))"
         if model.editingHUD || (s.overlayEnabled && !s.hudLayouts.isEmpty) {
-            if canvas.contentView == nil || surface != rect.size || id != screen {
+            if surface == .zero || canvas.contentView == nil || surface != rect.size || id != screen {
                 screen = id
                 surface = rect.size
                 let v = HUDCanvas(model:model,state:state,display:id)
@@ -350,6 +357,8 @@ private struct HUDCanvas:View {
                     }
                 }
                 if edit { editor(rect).zIndex(3) }
+            }.onChange(of: state.stamp(state.visibleCards.filter { saved[$0.rawValue] != nil }), initial: true) { _, value in
+                state.canvasStamp = value
             }.coordinateSpace(name:"canvas").coordinateSpace(name:"hud-panel")
         }.environment(\.locale,model.uiLocale).environment(\.colorScheme,.dark)
             .onChange(of:edit) { drag = nil; situation = state.moment }

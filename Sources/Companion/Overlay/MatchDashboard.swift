@@ -172,6 +172,7 @@ struct MatchDashboard: View {
                 Text(name + " · equipped spells").leagueLabel(color: LeagueTheme.gold, size: 12)
                 ForEach(Array(players.enumerated()), id: \.offset) { _, player in
                     participant(MatchRow(player), rune: player.runes?.keystone?.displayName)
+                        .laneFocus(snapshot.focus(player))
                 }
             }.padding(12).leaguePanel()
         }

@@ -55,6 +55,7 @@ public struct JunglerStatus: Sendable, Hashable {
         case .marked("Top"): "↑  Top · your mark"
         case .marked("Mid"): "◆  Mid · your mark"
         case .marked("Bot"): "↓  Bot · your mark"
+        case .marked(let region): region + " · your mark"
         case .seen(.baron, _): "↑  Top side · Baron"
         case .seen(.topSide, _): "↑  Top side · objective"
         case .seen(.dragon, _): "↓  Bot side · Dragon"

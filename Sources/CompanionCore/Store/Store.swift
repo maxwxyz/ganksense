@@ -37,6 +37,11 @@ public struct Settings: Codable, Sendable, Equatable {
     public var tilt: TiltSettings
     public var gameDisplay = ""
     public var showShopOverlay = true
+    package var readLeagueSettings = true
+    package var watchMinimapKeys = false
+    package var showTabMap = true
+    package var goldProfiles = [String:ShopButton]()
+    package var mapProfiles = [String:CGRect]()
     package var shopButton: ShopButton?
     public var quickHUD = true
     public var cardMoments = [String: Bool]()
@@ -94,6 +99,11 @@ public struct Settings: Codable, Sendable, Equatable {
         clickToPin = defaults.clickToPin
         laneShortcuts = defaults.laneShortcuts
         wardAllRoles = defaults.wardAllRoles
+        readLeagueSettings = true
+        watchMinimapKeys = false
+        showTabMap = true
+        goldProfiles = [:]
+        mapProfiles = [:]
         shopButton = nil
         showShopOverlay = defaults.showShopOverlay
         showWhileHoldingTab = defaults.showWhileHoldingTab
@@ -262,6 +272,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case tftFavorites, tftSaved, lastGameLocale, languageMode, clientItems, artEnabled, autoTFT, showGear, layoutProfile, splitMoments, hudLayouts, gearPositions, markModifiers, coachEnabled
         case schemaVersion, shortcutKeys, minimapLeft, leagueHUDSize, panelOpacity, cardMoments, skillReminder
         case pinnedCards, laneShortcuts, clickToPin, wardAllRoles
+        case readLeagueSettings, watchMinimapKeys, showTabMap, goldProfiles, mapProfiles
         case gameDisplay, quickHUD, hudMenuShortcut, shopButton, showShopOverlay, overlayPreset, riftOrder, aramOrder, companionDisplay
         case highlightLaneEvents, showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
         case flashSlot
@@ -311,6 +322,11 @@ public struct Settings: Codable, Sendable, Equatable {
         }
         quickHUD = (try? c.decode(Bool.self, forKey: .quickHUD)) ?? true
         hudMenuShortcut = (try? c.decode(HUDMenuShortcut.self, forKey: .hudMenuShortcut)) ?? d.hudMenuShortcut
+        readLeagueSettings = (try? c.decode(Bool.self, forKey:.readLeagueSettings)) ?? true
+        watchMinimapKeys = (try? c.decode(Bool.self, forKey:.watchMinimapKeys)) ?? false
+        showTabMap = (try? c.decode(Bool.self, forKey:.showTabMap)) ?? true
+        goldProfiles = (try? c.decode([String:ShopButton].self, forKey:.goldProfiles)) ?? [:]
+        mapProfiles = (try? c.decode([String:CGRect].self, forKey:.mapProfiles)) ?? [:]
         shopButton = try? c.decode(ShopButton.self, forKey: .shopButton)
         showShopOverlay = (try? c.decode(Bool.self, forKey: .showShopOverlay)) ?? d.showShopOverlay
         gameDisplay = (try? c.decode(String.self, forKey: .gameDisplay)) ?? ""

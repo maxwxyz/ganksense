@@ -105,7 +105,7 @@ public struct MatchRow: Equatable, Sendable {
         let scores = player.scores
         kda = player.hasTakedowns && player.hasDeaths ? "\(scores.kills)/\(scores.deaths)/\(scores.assists)" : nil
         cs = player.hasCreepScore && scores.creepScore >= 0 ? scores.creepScore : nil
-        items = player.items.prefix(7).map(\.itemID)
+        items = player.items.filter { $0.itemID > 0 }.prefix(9).map(\.itemID)
         dead = player.isDead
     }
 }

@@ -9,6 +9,7 @@ package struct ShopShortcut {
     private var dead: Bool?
     private var deadline: Double?
     private var lastInput = -Double.infinity
+    package var typing: Bool { chatEnds != nil }
     package var open: Bool { deadline != nil }
 
     package init() {}

@@ -28,6 +28,11 @@ final class TabWatcher {
     private var shopMonitor: Any?
     private var shopEnabledAt: TimeInterval = 0
     private var shop = ShopShortcut()
+    var mapKeys = [Int:MapBook.Kind]()
+    var onMapKey: ((MapBook.Kind,CGPoint) -> Void)?
+    private var lastMapKeys:Set<Int>?
+    private var sticky = false
+    private var toggleWasDown = true
     var onShopClick: ((CGPoint) -> Void)?
     var shopOpen: Bool { shop.open }
     enum ShopTrigger: String {
@@ -175,6 +180,8 @@ final class TabWatcher {
         }
         if watchTab != tab {
             watchTab = tab
+            sticky = false
+            toggleWasDown = true
             filter.reset()
             report(false)
         }
@@ -217,6 +224,9 @@ final class TabWatcher {
             timer = t
             AppLog.app.notice("Tab watch on")
         } else {
+            sticky = false
+            toggleWasDown = true
+            lastMapKeys = nil
             guard let timer else { return }
             timer.invalidate()
             self.timer = nil
@@ -256,25 +266,43 @@ final class TabWatcher {
         // Typing in the settings window must not open shopping cards, toggle
         // the scoreboard or record a game mark. Resume on a fresh press.
         if quickOpen?() == true {
+            sticky = false
+            toggleWasDown = true
+            lastMapKeys = nil
             filter.reset()
             report(false)
             return
         }
-        if watchShop && !simulate {
+        if (watchShop || !mapKeys.isEmpty || bindings["Toggle"] != nil) && !simulate {
             func down(_ key: Int) -> Bool {
                 Self.keyDown(key)
             }
             let flags = CGEventSource.flagsState(.combinedSessionState)
             let modified = !flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
             let wasOpen = shop.open
-            shop.sample(p: down(bindings["Shop"] ?? kVK_ANSI_P), escape: down(kVK_Escape),
+            shop.sample(p: watchShop && down(bindings["Shop"] ?? kVK_ANSI_P), escape: down(kVK_Escape),
                         enter: down(kVK_Return) || down(kVK_ANSI_KeypadEnter),
                         modified: modified, now: ProcessInfo.processInfo.systemUptime)
             if wasOpen != shop.open { onShopChange?(.key) }
+            let blocked = modified || shop.typing || shop.open || down(kVK_Escape)
+            let toggle = bindings["Toggle"].map { down($0) } ?? false
+            if blocked || down(bindings["Scoreboard"] ?? kVK_Tab) { sticky = false }
+            else if watchTab && toggle && !toggleWasDown { sticky.toggle() }
+            toggleWasDown = toggle
+            if mapKeys.isEmpty { lastMapKeys = nil }
+            else {
+                let current = Set(mapKeys.keys.filter { down($0) })
+                if !blocked, let lastMapKeys, current.count == 1, let key = current.first,
+                   !lastMapKeys.contains(key), let kind = mapKeys[key] {
+                    onMapKey?(kind,NSEvent.mouseLocation)
+                }
+                lastMapKeys = current
+            }
         }
         guard watchTab else { return }
         let (tabDown, modifierDown) = simulate ? simulatedSample() : sample()
-        report(filter.sample(tabDown: tabDown, modifierDown: modifierDown))
+        let held = filter.sample(tabDown: tabDown, modifierDown: modifierDown)
+        report(held || (sticky && !modifierDown))
     }
 
     private func report(_ value: Bool) {
@@ -408,8 +436,8 @@ extension HUDModifier {
 }
 
 extension HUDKeys {
-    static func label(_ key:Binding, _ settings:AppSettings) -> String {
-        let code = settings.shortcutKeys[key.name] ?? key.code
+    static func label(_ key:Binding, _ settings:AppSettings, resolved:[String:Int]? = nil) -> String {
+        let code = (resolved ?? settings.shortcutKeys)[key.name] ?? key.code
         let prefix = ["Shop","Scoreboard"].contains(key.name) ? "" : settings.modifier(for:key.name).rawValue
         return prefix + (keys.first { $0.code == code }?.name ?? "?")
     }

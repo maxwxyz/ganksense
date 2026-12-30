@@ -18,7 +18,10 @@ public struct ScoutRank: Sendable, Equatable {
     public var games: Int { wins + losses }
     /// whole percent, nil without games.
     public var winRatePercent: Int? {
-        games > 0 ? Int((Double(wins) / Double(games) * 100).rounded()) : nil
+        // A zero loss count can be a redacted counter. Never present it as
+        // a verified perfect season. Recent results remain independent.
+        guard wins >= 0, losses > 0, wins <= Int.max - losses else { return nil }
+        return games > 0 ? Int((Double(wins) / Double(games) * 100).rounded()) : nil
     }
 
     /// "Gold II · 45 LP", "Master · 312 LP" or "Unranked".
@@ -43,6 +46,8 @@ public struct ScoutPlayer: Sendable, Equatable, Identifiable {
     public var rank: ScoutRank?
     /// what stands out about this player, most telling first (see `ScoutFlags`).
     public var flags: [ScoutFlag]
+    package var recent: ScoutRecent?
+    package var laneMatch = false
 
     public init(id: String, championKey: Int, gameName: String, tagLine: String, puuid: String? = nil,
                 position: String? = nil, isMe: Bool = false, rank: ScoutRank? = nil, flags: [ScoutFlag] = []) {
@@ -66,11 +71,13 @@ package struct ScoutForm: Sendable, Equatable {
     package let percent: Int?
     package let games: Int
     package let streak: ScoutFlag?
+    package let recent: ScoutRecent?
 
     init?(_ player: ScoutPlayer) {
         percent = player.rank?.winRatePercent
         games = player.rank?.games ?? 0
-        streak = player.flags.first { flag in
+        recent = player.recent
+        streak = recent?.streak ?? player.flags.first { flag in
             if case .streak = flag { return true }
             return false
         }
@@ -204,6 +211,7 @@ public enum ScoutFlags {
             for p in team.indices {
                 let player = team[p]
                 let history = player.puuid.flatMap { histories[$0] }
+                out.teams[t].players[p].recent = history.flatMap { ScoutRecent($0, champion:player.championKey) }
                 out.teams[t].players[p].flags = flags(for: player, history: history, team: team, histories: histories)
             }
         }

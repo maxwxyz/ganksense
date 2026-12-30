@@ -112,6 +112,7 @@ extension Coordinator {
     }
 
     func newSession(_ s: LiveGameSnapshot, me: Player, roster: String, gameTime: Double) -> GameSession {
+        mapBook = MapBook()
         let start = Date(timeIntervalSince1970: (now().timeIntervalSince1970 - gameTime).rounded())
         let champion = Self.champion(of: me, in: championCatalog)
         let championID = champion?.id ?? me.championID
@@ -405,6 +406,7 @@ extension Coordinator {
     }
 
     func clearPlayerOutputs() {
+        if !mapBook.notes.isEmpty { mapBook = MapBook() }
         liveAlert = nil
         dragonSummary = nil
         pollGap = nil

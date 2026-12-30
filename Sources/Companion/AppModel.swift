@@ -15,6 +15,16 @@ final class AppModel {
     let overlayDiagnostics = OverlayDiagnostics()
     var unavailableHUDShortcut: HUDMenuShortcut?
     @ObservationIgnored var clearOverlayPin: (() -> Void)?
+    var leaguePreferences: LeaguePreferences?
+    var calibrationID = ""
+    @ObservationIgnored var showMapBorder: ((Bool) -> Void)?
+    func forgetGoldPosition() {
+        var settings = coordinator.settings
+        settings.shopButton = nil
+        settings.goldProfiles.removeValue(forKey:calibrationID)
+        coordinator.updateSettings(settings)
+    }
+
     @ObservationIgnored var learnShopButton: (() -> Void)?
     @ObservationIgnored var overlayChoicesChanged: ((OverlayModule) -> Void)?
     @ObservationIgnored var previewTFTPin: (() -> Void)?
@@ -35,6 +45,8 @@ final class AppModel {
 
     /// A filtered foreground-game hold shared by the HUD and both companion windows.
     var companionTabHeld = false
+    var hudMoment = OverlayMoment.alive
+    @ObservationIgnored var tryHUD: ((OverlayMoment?) -> Void)?
     var lastTab: Date?
     var lastShop: (date: Date, source: TabWatcher.ShopTrigger)?
     var unregisteredKeys = [String]()

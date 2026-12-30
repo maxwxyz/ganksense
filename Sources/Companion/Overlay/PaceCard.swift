@@ -62,6 +62,7 @@ struct PaceCard: View {
 
 struct SpellLoadouts: View {
     let players: [MatchRow]
+    var focusRole:String? = nil
     @Environment(\.hudScale) private var k
     var body: some View {
         VStack(alignment: .leading, spacing: 3 * k) {
@@ -74,7 +75,7 @@ struct SpellLoadouts: View {
                 }
                 .font(LeagueTheme.body(12 * k, .medium))
                 .lineLimit(1)
-
+                .laneFocus(player.role == focusRole)
             }
         }
         .padding(8 * k)

@@ -79,7 +79,7 @@ final class ScoutCardController {
                 (!c.gameClockRunning || c.liveStatus == .connected) &&
                 c.scout.opening.visible(phase: c.phase, running: c.gameClockRunning,
                                         time: c.snapshot?.gameData?.gameTime)
-            return (c.scout.board, c.scout.loadingRanks, visible, c.settings.overlayScale)
+            return (c.scout.board?.visibleRoster(c.snapshot,catalog:c.championCatalog), c.scout.loadingRanks, visible, c.settings.overlayScale)
         } onChange: { [weak self] in
             Task { @MainActor in self?.observe() }
         }
@@ -220,7 +220,7 @@ private struct PlayerRow: View {
                     ForEach(Array(player.flags.prefix(2).enumerated()), id: \.offset) { _, flag in
                         FlagChip(flag: flag, partner: partner(flag), k: k)
                     }
-                    Text(player.gameName.isEmpty ? locale.gameLabel("Hidden name") : player.gameName)
+                    Text(player.gameName.isEmpty ? (player.position ?? championName(player.championKey) ?? "—") : player.gameName)
                         .font(LeagueTheme.body(10.5 * k))
                         .foregroundStyle(LeagueTheme.muted)
                         .layoutPriority(-1)
@@ -228,6 +228,12 @@ private struct PlayerRow: View {
             }
             .lineLimit(1)
             Spacer(minLength: 6 * k)
+            if let recent = player.recent {
+                VStack(alignment:.trailing,spacing:2) {
+                    ResultStrip(recent:recent)
+                    Text(recent.summary(limit:10)).font(LeagueTheme.body(11*k))
+                }
+            }
             if let rank = player.rank, let wr = rank.winRatePercent {
                 VStack(alignment: .trailing, spacing: 1 * k) {
                     Text("\(wr)%")
@@ -243,7 +249,7 @@ private struct PlayerRow: View {
         .padding(.horizontal, 5 * k)
         .padding(.vertical, 3 * k)
         .background {
-            if player.isMe {
+            if player.isMe || player.laneMatch {
                 RoundedRectangle(cornerRadius: 2 * k)
                     .fill(LeagueTheme.gold.opacity(0.1))
                     .overlay(RoundedRectangle(cornerRadius: 2 * k).strokeBorder(LeagueTheme.gold.opacity(0.45), lineWidth: 1))

@@ -552,8 +552,8 @@ private struct OverlaySettings: View {
                        hint: "Match the shop key to League. Press it to toggle the cards for up to 20 seconds. Escape hides them. For mouse clicks, set the gold button in the in-game HUD menu.") {
                 SettingSwitch(isOn: model.setting(\.showShopOverlay))
             }
-            if model.coordinator.settings.shopButton != nil {
-                Button("Forget gold button position") { model.setting(\.shopButton).wrappedValue = nil }
+            if model.coordinator.settings.shopButton != nil || model.coordinator.settings.goldProfiles[model.calibrationID] != nil {
+                Button("Forget gold button position") { model.forgetGoldPosition() }
             }
             RowDivider()
             SettingRow(title: "Show while holding Tab",
@@ -585,6 +585,7 @@ private struct OverlaySettings: View {
             duration("Camp respawn", \.campSeconds, maximum: 600)
         }
         SettingsSection(header: "Display") {
+            MapSettings(model:model)
             SettingRow(title: "Minimap on left") { SettingSwitch(isOn: model.setting(\.minimapLeft)) }
             SettingRow(title: "League HUD scale") {
                 SliderControl(value: model.setting(\.leagueHUDSize), range: 0.7...1.3, step: 0.05)
@@ -923,7 +924,7 @@ struct HUDKeysEditor: View {
                             ForEach(HUDModifier.allCases,id:\.self) { Text(verbatim:$0.rawValue).tag($0) }
                         }.labelsHidden().frame(width:74)
                     }
-                    Picker("Key",selection:Binding(get:{settings.shortcutKeys[key.name] ?? key.code},set:{ value in
+                    Picker("Key",selection:Binding(get:{model.resolvedHUDKeys[key.name] ?? key.code},set:{ value in
                         var s = settings
                         s.shortcutKeys[key.name] = value
                         model.coordinator.updateSettings(s)
@@ -935,14 +936,14 @@ struct HUDKeysEditor: View {
                     }.labelsHidden().frame(width:86)
                 }
             }
-            let codes = HUDKeys.all.map { HUDKeys.label($0,settings) } + [settings.hudMenuShortcut.label]
+            let codes = HUDKeys.all.map { HUDKeys.label($0,settings,resolved:model.resolvedHUDKeys) } + [settings.hudMenuShortcut.label]
             if Set(codes).count < codes.count {
                 Text("Some shortcuts overlap. Assign a different key to each action.").foregroundStyle(.orange)
             }
             if !model.unregisteredKeys.isEmpty {
                 GameLabel("Unavailable · " + model.unregisteredKeys.joined(separator:", ")).foregroundStyle(.orange)
             }
-            ShortcutTest(settings:settings)
+            ShortcutTest(settings:settings,resolved:model.resolvedHUDKeys)
             if !model.lastControl.isEmpty { GameLabel("Last action · " + model.lastControl).font(.caption) }
         }.padding(.vertical,8)
     }
@@ -951,9 +952,11 @@ struct HUDKeysEditor: View {
 /// A focused local test surface. Never retain characters or send a command to League.
 private struct ShortcutTest: NSViewRepresentable {
     let settings:AppSettings
+    let resolved:[String:Int]
     func makeNSView(context:Context) -> Field { Field(labelWithString:"") }
     func updateNSView(_ view:Field,context:Context) {
         view.settings = settings
+        view.settings.shortcutKeys = resolved
         if view.stringValue.isEmpty { view.stringValue = "Click to test a shortcut" }
         view.textColor = .controlAccentColor
     }

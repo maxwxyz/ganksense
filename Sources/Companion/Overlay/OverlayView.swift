@@ -36,6 +36,7 @@ struct OverlayContent: Equatable {
     var partIcons = [URL]()
     var jungleIcon: URL?
     var language = "en"
+    var focusRole: String?
     var report: String?
 
     var isEmpty: Bool {
@@ -77,6 +78,11 @@ final class OverlayState {
     /// The current moment allows the item value card.
     var showGold = false
     var rails = OverlayRails()
+    @ObservationIgnored var rendered = [Bool:String]()
+    @ObservationIgnored var canvasStamp = ""
+    func stamp(_ cards:[OverlayModule]) -> String {
+        moment.rawValue + "[" + cards.map(\.rawValue).joined(separator:",") + "]"
+    }
     /// the settings preview closes at this time; the hud shows a draining bar until then.
     var previewEndsAt: Date?
 
@@ -123,7 +129,8 @@ final class OverlayState {
         let rows = content.timers.isEmpty ? 0 : 40 + 20 * content.timers.count
         sizes[.timers] = moment == .dead ? 56 : CGFloat(controls + rows + (content.soul == nil ? 0 : 20))
         sizes[.nextBuy] = moment == .shop ? 110 : (moment == .alive && content.report != nil ? 103 : 64)
-        sizes[.shopping] = (sizes[.shopping] ?? 100) + (content.partIcons.isEmpty ? 22 : 46)
+        let alternative = content.shopping.contains { $0.hasPrefix("Or ") || $0.hasPrefix("Oder ") }
+        sizes[.shopping] = (alternative ? 19 : 0) + (sizes[.shopping] ?? 100) + (content.partIcons.isEmpty ? 22 : 46)
         sizes[.insights] = 100
         return sizes
     }
@@ -200,7 +207,10 @@ struct OverlayView: View {
         .frame(width: LeagueTheme.moduleWidth * k)
         .environment(\.hudScale, k)
         .environment(\.hudOpacity, state.opacity)
-        .animation(spring, value: list)
+        .onChange(of: state.stamp(list), initial: true) { _, value in
+            state.rendered[opposite] = value
+        }
+        .id(state.moment)
         .animation(spring, value: content.suggestion?.next.id)
         .padding(OverlayLayout.shadowPadding * k)
         // Use the normal window compositor. A single offscreen Metal texture
@@ -234,7 +244,7 @@ struct OverlayView: View {
         case .pace:
             if let pace = c.pace { PaceCard(pace: pace) }
         case .spells:
-            SpellLoadouts(players: c.spells)
+            SpellLoadouts(players: c.spells, focusRole:c.focusRole)
         case .timers:
             VStack(spacing: 4 * stack.scale) {
                 if state.moment == .tab, let duration = c.pickupDuration {
@@ -343,7 +353,7 @@ struct OverlayView: View {
                 }
                 ForEach(Array(c.shopping.enumerated()), id: \.offset) { line in
                     GameLabel(line.element).font(.system(size: 12 * stack.scale, weight: .medium))
-                        .lineLimit(line.element.hasPrefix("Buy now:") ? 3 : 1)
+                        .lineLimit(line.element.hasPrefix("Buy now:") ? 3 : (line.element.hasPrefix("Or ") || line.element.hasPrefix("Oder ") ? 2 : 1))
                 }
                 if let source = c.source {
                     GameLabel(source).foregroundStyle(LeagueTheme.muted)
