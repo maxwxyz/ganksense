@@ -11,7 +11,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {port: p14-hud, sha: "823d64a31b11786606344ddbdaa017d306dc6abe"}
+          - {port: p14-hud, sha: "7072dbb5ec59fd76d56b48bdba8d0330fd3837d4"}
     name: macOS ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
@@ -26,7 +26,7 @@ jobs:
         run: |
           "$(swift build --show-bin-path)/ganksense" --demo --render-checks "$RUNNER_TEMP/screens"
           test "$(find "$RUNNER_TEMP/screens" -name '*.png' | wc -l)" -eq 80
-          swift scripts/check-render.swift "$RUNNER_TEMP"/screens/quick-*.png
+          swift scripts/check-render.swift "$RUNNER_TEMP"/screens/{quick,tft-overlay}-*.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: screens-${{ matrix.port }}
@@ -38,7 +38,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {port: p14-hud, sha: "823d64a31b11786606344ddbdaa017d306dc6abe"}
+          - {port: p14-hud, sha: "7072dbb5ec59fd76d56b48bdba8d0330fd3837d4"}
     name: Linux ${{ matrix.port }}
     runs-on: ubuntu-latest
     container: swift:6.2
