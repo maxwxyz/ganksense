@@ -7,6 +7,10 @@ import SwiftUI
 final class TFTReference {
     let book: TFTBook
     var locked = false
+    var table = TFTTable()
+    var undoTable:TFTTable?
+    var toolsOpen = false
+    var boardMatch:Int64?
     var preferencesLoaded = false
     var standalone = TFTState()
     var standaloneVerified = false
@@ -62,6 +66,8 @@ final class TFTReference {
         stop()
         if pinSource != .library { clear() }
         book.reset()
+        table = TFTTable()
+        undoTable = nil
         data.reset()
         refreshFailed = false
     }
@@ -85,6 +91,8 @@ final class TFTReference {
             self.refreshFailed = !self.data.update(result)
             if self.catalog != previous {
                 self.book.reset()
+                self.table = TFTTable()
+                self.undoTable = nil
                 self.lastDecks = .distantPast
                 self.artwork.clear()
                 if self.pinSource != .library { self.clear() }
@@ -145,6 +153,7 @@ final class TFTReference {
 final class TFTController {
     private let model: AppModel
     private let panel = TFTPinPanel()
+    private let tools = TFTTools()
     private var window: NSWindow?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var active = false
@@ -264,6 +273,7 @@ final class TFTController {
         maintenance = nil
         stopPaging()
         active = false
+        tools.hide()
         model.previewTFTPin = nil
         endSample()
         model.tftReference.stop()
@@ -316,6 +326,8 @@ final class TFTController {
             _ = model.coordinator.settings.autoTFT
             _ = model.coordinator.settings.artEnabled
             _ = model.coordinator.phase
+            _ = model.tftReference.toolsOpen
+            _ = model.coordinator.settings.desk
             _ = model.tftReference.enabled
             _ = model.tftReference.book.selected
             _ = model.coordinator.settings.useOPGG
@@ -340,6 +352,13 @@ final class TFTController {
         }
         if !model.coordinator.settings.useOPGG { reference.book.stop() }
         if !model.coordinator.settings.artEnabled, reference.artwork.attempted || reference.artwork.loading { reference.artwork.clear() }
+        if let game = state.gameID, locked, reference.boardMatch != game {
+            if reference.boardMatch != nil {
+                reference.table = TFTTable()
+                reference.undoTable = nil
+            }
+            reference.boardMatch = game
+        }
         reference.book.observe(state,catalog:reference.catalog)
         let lobby = state.phase == .lobby
         if lobby && !lastLobby && !model.isDemo && reference.preferencesLoaded && model.coordinator.settings.autoTFT {
@@ -354,10 +373,14 @@ final class TFTController {
             if model.canPreviewOverlays { return }
             endSample()
         }
+        let gear = model.coordinator.settings.desk.tftGear
         guard active, let app = NSWorkspace.shared.frontmostApplication, !app.isTerminated,
-              model.tftSession.showReference(frontmostID: app.bundleIdentifier,
-                                                   enabled: reference.enabled, hasPin: reference.hasPin)
+              state.showReference(frontmostID:app.bundleIdentifier,enabled:reference.enabled || gear,
+                                  hasPin:reference.hasPin || gear) ||
+              (gear && app.bundleIdentifier?.lowercased() == "com.riotgames.league.teamfighttactics" &&
+                !reference.standaloneVerified && !model.coordinator.tft.active)
         else {
+            tools.hide()
             stopPaging()
             positionTask?.cancel()
             positionTask = nil
@@ -381,10 +404,18 @@ final class TFTController {
         guard let display = GameScreen.gameDisplay(preferred: settings.gameDisplay, companion: settings.companionDisplay,
                                                     processID: app.processIdentifier, requireWindow: true) else {
             panel.orderOut(nil)
+            tools.hide()
             model.overlayDiagnostics.record(.tft, "Hidden · TFT window unavailable")
             return
         }
-        let frame = pinFrame(GameScreen.area(of: display).visible)
+        let area = GameScreen.area(of:display).visible
+        if gear { tools.place(model,in:area) } else { tools.hide() }
+        guard reference.enabled && reference.hasPin && state.phase == .inProgress else {
+            panel.orderOut(nil)
+            stopPaging()
+            return
+        }
+        let frame = pinFrame(area)
         // A visible panel can be behind a full-screen game. While the
         // foreground guard holds, refresh the pin on the existing one-second
         // position check, including after a display or Space change.
@@ -395,6 +426,7 @@ final class TFTController {
         let level = min(Int(CGShieldingWindowLevel()) + 1, Int(CGWindowLevelForKey(.maximumWindow)))
         if panel.level.rawValue != level { panel.level = NSWindow.Level(rawValue: level) }
         panel.orderFrontRegardless()
+        if gear { tools.raise() }
         watchPages()
         model.overlayDiagnostics.record(.tft, "Shown in a foreground TFT game")
     }
@@ -500,7 +532,7 @@ struct TFTWorkspace: View {
                     Text("Left").tag(false)
                     Text("Right").tag(true)
                 }.pickerStyle(.segmented).frame(width:175)
-                Button("Clear") { reference.clear() }.disabled(!reference.hasPin || reference.locked)
+                Button("Clear") { reference.clear() }.disabled(!reference.hasPin)
             }.padding(.horizontal,16)
             if let deck = reference.book.selected {
                 let key = model.coordinator.settings.shortcutKeys["TFT page"] ?? 17
@@ -513,6 +545,10 @@ struct TFTWorkspace: View {
             } else if reference.hasPin { Text(reference.pin).lineLimit(2) }
             TabView {
                 TFTCompsView(model:model).tabItem { Text("Comps") }
+                ScrollView {
+                    if let catalog = reference.catalog { TFTTableView(model:model,catalog:catalog).padding() }
+                    else { Text("Set data required · load the catalog before a match.").padding() }
+                }.tabItem { Text("Board") }
                 VStack {
                     if !reference.locked, model.coordinator.settings.useOPGG, let catalog = reference.catalog, catalog.itemNames != nil {
                         Menu("Find OP.GG item holders") {
@@ -524,14 +560,9 @@ struct TFTWorkspace: View {
                     }
                     TFTLibraryView(currentPin:reference.pin) { text in reference.setPin(text) }
                 }.tabItem { Text("Items") }
-                TFTCatalogView(reference:reference).disabled(reference.locked).tabItem { Text("Set data") }
+                TFTCatalogView(reference:reference).tabItem { Text("Set data") }
                 TFTResultsView(book:reference.book,catalog:reference.catalog).tabItem { Text("Results") }
-                Group {
-                    if reference.locked {
-                        ContentUnavailableView("Practice is paused",systemImage:"pause.circle",
-                            description:Text("Practice is available before a match or after closing an unconfirmed TFT client."))
-                    } else { TFTPlannerView(reference:reference) }
-                }.tabItem { Text("Practice") }
+                TFTPlannerView(reference:reference).tabItem { Text("Practice") }
             }
             .environment(\.tftArtwork, reference.artwork)
         }

@@ -75,6 +75,12 @@ package struct RiftNotes: Equatable, Sendable {
         package var point: CGPoint?
         package var time: Double
         package var duration: Int
+        package init(title:String, point:CGPoint?, time:Double, duration:Int) {
+            self.title = title
+            self.point = point
+            self.time = time
+            self.duration = duration
+        }
         package func remaining(_ now:Double) -> Int {
             guard now.isFinite, time.isFinite, now >= time, duration > 0 else { return 0 }
             return Int(min(3600,max(0,ceil(time + Double(duration) - now))))

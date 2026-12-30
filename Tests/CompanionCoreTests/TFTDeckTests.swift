@@ -143,3 +143,32 @@ private let fixture = """
     #expect(!support.isEmpty && support.first?.name != tank.first?.name)
     #expect(support.allSatisfy { c.items.contains($0) })
 }
+
+@Test func benchChangesAreReversibleAndDoNotInventPieces() throws {
+    let c = try #require(TFTCatalog.bundled)
+    let deck = try #require(try TFTDeck.decode(fixture,catalog:c).first)
+    var table = TFTTable()
+    for member in deck.units { table.add(member.unit.id) }
+    table.add(deck.units[0].unit.id)
+    table.cells[28]?.stars = 2
+    table.level = 2
+    table.bag = ["Spear of Shojin","Spear of Shojin"]
+    let plan = table.proposal(c,deck:deck)
+    #expect(plan.cells.count == 4)
+    #expect(plan.cells.keys.filter{$0 < 28}.count == 2)
+    #expect(Set(plan.cells.values.map(\.id)) == Set(table.cells.values.map(\.id)))
+    #expect(table.cells[28]?.items.isEmpty == true)
+    #expect(plan.bag.count + plan.cells.values.flatMap(\.items).count == 2)
+    #expect(table.copies(deck.units[0].unit.id) == 4)
+    #expect(table.pivot(deck,other:deck).first?.contains("3/3") == true)
+    table.swap(28,1)
+    #expect(table.cells[1]?.stars == 2 && table.cells[28] == nil)
+    #expect(table.optimizedOdds(rate:0,budget:40,pool:10,available:4) == 0)
+    #expect(table.optimizedOdds(rate:100,budget:2,pool:2,available:2) == 1)
+    #expect(table.optimizedOdds(rate:50,budget:3,pool:0,available:0) == nil)
+    table.level = 1
+    for _ in 0..<18 { table.add(deck.units[0].unit.id) }
+    #expect(table.cells.keys.allSatisfy{(0...36).contains($0)})
+    #expect(table.proposal(c,deck:nil).cells.count == table.cells.count)
+}
+

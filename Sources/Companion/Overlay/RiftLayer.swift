@@ -39,7 +39,7 @@ struct RiftLayer: View {
                 ForEach(c.buffReadings.filter { $0.seconds > 0 },id:\.label) { reading in
                     if let p = RiftLandmark.location(reading.label),
                        reading.label != "Elder" || !c.buffReadings.contains(where:{$0.label == "Dragon"}) {
-                        badge(reading.label.prefix(1) + " " + reading.clock,p,.yellow)
+                        badge(String(reading.label.prefix(1)) + " " + reading.clock,p,.yellow)
                     }
                 }
             }

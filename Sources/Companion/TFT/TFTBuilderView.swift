@@ -14,7 +14,6 @@ struct TFTBuilderView:View {
     private var saved:[String:TFTPreferences] { model.coordinator.settings.tftSaved }
     private var prefix:String { "\(catalog.sourceSet ?? 0)/" }
     private func persist(_ name:String,_ value:TFTPreferences?) {
-        guard !model.tftReference.locked else { return }
         var settings = model.coordinator.settings
         settings.tftSaved[name] = value
         model.coordinator.updateSettings(settings)

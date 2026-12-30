@@ -49,12 +49,12 @@ struct TFTCatalogView: View {
                 Spacer()
                 if reference.refreshing { ProgressView().controlSize(.small) }
                 Button("Refresh") { reference.refresh() }
-                    .disabled(reference.refreshing)
+                    .disabled(reference.locked || reference.refreshing)
             }
             if let catalog = reference.catalog, !catalog.itemArtwork.isEmpty || catalog.units.contains(where: { $0.portrait != nil }) {
                 HStack {
                     Button("Retry images") { reference.artwork.load(catalog) }
-                        .disabled(reference.refreshing || reference.artwork.loading)
+                        .disabled(reference.locked || reference.refreshing || reference.artwork.loading)
                     if reference.artwork.loading { ProgressView().controlSize(.small) }
                     if reference.artwork.attempted || reference.artwork.loading {
                         Text("\(reference.artwork.images.count) of \(catalog.itemArtwork.count + catalog.otherArtwork.count + catalog.units.filter { $0.portrait != nil }.count) images · Offline symbols fill gaps")
