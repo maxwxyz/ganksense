@@ -381,7 +381,7 @@ final class OverlayController {
         let watchButton = gameActive && shopEnabled && (learnShopUntil != nil || saved != nil)
         // Toggling the Dock can change visibleFrame without moving the game's gold counter.
         shopClickArea = watchButton ? gameArea?.frame : nil
-        if !gameActive || !quick {
+        if !gameActive || (!quick && state.rails.overflow.isEmpty && state.rails.unplaced.isEmpty) {
             controls.close()
             if model.editingHUD { model.editingHUD = false }
         } else if let area = gameArea {
@@ -687,7 +687,7 @@ final class OverlayController {
         let stamp = state.stamp(rails.main.cards) + "/" + state.stamp(rails.opposite.cards)
         set(\.rails, rails)
         layoutDetached.formUnion(rails.overflow.keys)
-        if preview == .off, settings.quickHUD, tab.gameFrontmost { controls.refresh(area) }
+        if preview == .off, tab.gameFrontmost { controls.refresh(area) }
         let rebuild = stamp != lastLayout || restart
         if rebuild {
             state.bounds.removeAll()
@@ -699,7 +699,7 @@ final class OverlayController {
             for w in [panel, otherPanel] { w.orderOut(nil) }
             panel = OverlayPanel(state:state, opposite:false)
             otherPanel = OverlayPanel(state:state, opposite:true)
-            if !model.editingHUD, preview == .off, settings.quickHUD, tab.gameFrontmost {
+            if !model.editingHUD, preview == .off, tab.gameFrontmost {
                 controls.invalidateCanvas()
                 controls.refresh(area)
             }
@@ -1106,6 +1106,9 @@ extension OverlayController {
         try check(.alive, [.nextBuy, .jungler, .vision])
         settings.select(.nextBuy, for: .alive, enabled: false)
         try check(.alive, [.jungler, .vision])
+        hud.focus = ["vision"]
+        try check(.alive, [.vision])
+        hud.focus = nil
         try check(.shop, [.shopping, .nextBuy])
         hud.moment = .dead
         guard hud.visibleCards.contains(.shopping), hud.visibleCards.contains(.insights),
@@ -1188,7 +1191,7 @@ extension OverlayController {
                             .frame(width: 342, height: 426).background(LeagueTheme.navyDeep)
                     }.padding(18).frame(maxWidth: .infinity, alignment: .trailing)
                 }
-                try renderTFTChecks(capture)
+                try renderTFTChecks(capture,model:model)
             }
         }
     }

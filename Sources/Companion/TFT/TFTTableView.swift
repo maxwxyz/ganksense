@@ -11,7 +11,12 @@ struct TFTTableView: View {
     @State private var comparison = ""
     @State private var item = ""
     @State private var cost = 1
-    @State private var preview = false
+    @State private var income = 0
+    @State private var rounds = 3
+    @State private var purchase = 0
+    @State private var desired = 1
+    @State private var scenario = 0
+    @State private var augment = ""
     private var ref:TFTReference { model.tftReference }
     private var book:TFTBook { ref.book }
     private var table:TFTTable { ref.table }
@@ -48,7 +53,7 @@ struct TFTTableView: View {
                     .disabled(ref.undoTable == nil)
                 Button(t("Reset","Leeren")) { change { $0 = TFTTable() }; slot = nil }
             }
-            Picker("",selection:$group) {
+            Picker(t("View","Ansicht"),selection:$group) {
                 Text("Board").tag(0)
                 Text("Items").tag(1)
                 Text("Gold").tag(2)
@@ -186,11 +191,29 @@ struct TFTTableView: View {
         }
     }
 
+    private var projection:some View {
+        DisclosureGroup(t("Compare balances","Gold vergleichen")) {
+            Stepper(t("Income per round","Einkommen je Runde")+" · \(income)g",value:$income,in:0...99)
+            Stepper(t("Rounds","Runden")+" · \(rounds)",value:$rounds,in:1...10)
+            Stepper(t("Buy","Kaufen")+" · \(purchase)g",value:$purchase,in:0...99)
+            ForEach(0..<4,id:\.self) { i in
+                let titles = [t("Save","Sparen"),t("Buy","Kaufen"),"XP","Roll"]
+                let amount = [0,purchase,table.levelCost,table.budget/2*2][i]
+                let values = table.project(spending:amount,income:income,rounds:rounds)
+                Text(titles[i]+" −\(amount)g · "+(values.isEmpty ? "—" : values.map{String($0)}.joined(separator:" → ")))
+            }
+            Text(t("Standard interest before income. No streak or augment bonuses.","Standardzinsen vor Einkommen. Ohne Serien- oder Augment-Boni.")).font(.caption)
+        }
+    }
+
     private var economy:some View {
         VStack(alignment:.leading,spacing:10) {
             HStack { number("Gold",\.gold,0...999); number("Reserve",\.reserve,0...999) }
             number(t("XP to level","XP bis Level"),\.xp,0...500)
-            Text("Level \(table.level+1) · \(table.levelCost)g · \(t("Interest","Zinsen")) +\(table.interest(spending:table.levelCost))g")
+            if table.level < 10 {
+                Text("Level \(table.level+1) · \(table.levelCost)g · \(t("Interest","Zinsen")) +\(table.interest(spending:table.levelCost))g")
+            }
+            projection
             Text(t("Save","Sparen")+" +\(table.interest(spending:0))g · \(table.budget/2) rolls · +\(table.interest(spending:table.budget/2*2))g")
             Picker(t("Target","Ziel"),selection:bind(\.target)) {
                 Text("—").tag("")
@@ -202,8 +225,9 @@ struct TFTTableView: View {
                 let rate = table.odds[key] ?? 0
                 Stepper(t("Shop rate","Shop-Chance")+" \(rate)%",value:Binding(get:{rate},set:{v in change{$0.odds[key] = v}}),in:0...100)
                 HStack { number("Pool",\.pool,0...999); number(t("Copies","Kopien"),\.remaining,0...999) }
-                if let p = table.optimizedOdds(rate:rate,budget:table.budget,pool:table.pool,available:table.remaining) {
-                    Text("≥1 \(u.name) · "+p.formatted(.percent.precision(.fractionLength(1)))).bold()
+                Stepper(t("Target copies","Gesuchte Kopien")+" ×\(desired)",value:$desired,in:1...9)
+                if let p = table.probability(copies:desired,rate:rate,budget:table.budget,pool:table.pool,available:table.remaining) {
+                    Text("≥\(desired) \(u.name) · "+p.formatted(.percent.precision(.fractionLength(1)))).bold()
                 }
                 Text(t("Estimate only. Enter the displayed cost-tier rate, estimated tier pool and target copies. Assumes independent slots, fixed pool, no purchase costs.",
                        "Schätzung aus eingegebener Shop-Chance der Kostenstufe, Pool und übrigen Kopien. Unabhängige Plätze, konstanter Pool, ohne Kaufkosten.")).font(.caption)
@@ -242,6 +266,23 @@ struct TFTTableView: View {
     }
     @ViewBuilder private var optimization:some View {
         let next = table.proposal(catalog,deck:deck)
+        Picker(t("Formation example","Beispielformation"),selection:$scenario) {
+            Text("—").tag(0)
+            Text(t("Area damage","Flächenschaden")).tag(1)
+            Text(t("Divers","Taucher")).tag(2)
+            Text(t("Heavy front","Starke Front")).tag(3)
+        }.onChange(of:scenario) { _,value in
+            change { $0.spread = value == 1; $0.guardCarry = value == 2; $0.stack = value == 3 }
+        }
+        Picker("Augment",selection:$augment) {
+            Text("—").tag("")
+            ForEach(catalog.augments) { Text($0.name).tag($0.id) }
+        }
+        if let effect = catalog.augments.first(where: { $0.id == augment }), let desc = effect.detail {
+            Text(desc)
+            let links = (catalog.traits + catalog.items.map(\.name)).filter { $0.count > 3 && desc.localizedCaseInsensitiveContains($0) }
+            Text(links.joined(separator:" · ")).foregroundStyle(.mint)
+        }
         Picker(t("Emblem","Emblem"),selection:bind(\.emblem)) {
             Text("—").tag("")
             ForEach(catalog.traits,id:\.self) { Text($0).tag($0) }
@@ -256,6 +297,16 @@ struct TFTTableView: View {
         else {
             Text(t("Example · stars, frontline, core units and trait levels","Beispiel · Sterne, Front, Kernteam und Trait-Stufen")).bold().foregroundStyle(.mint)
             grid(next,editing:false)
+            let before = table.traits(catalog)
+            let after = next.traits(catalog)
+            ForEach(Set(before.keys).union(after.keys).sorted(),id:\.self) { trait in
+                if before[trait] != after[trait] {
+                    Text(catalog.progress(trait,before[trait] ?? 0)+" → "+catalog.progress(trait,after[trait] ?? 0))
+                }
+            }
+            Text(t("Items follow the selected comp first, then role examples. Equipped items stay put.",
+                   "Items folgen zuerst der Comp, dann der Rolle. Getragene Items bleiben zugeordnet.")).font(.caption)
+            if !next.bag.isEmpty { TFTStrip(names:next.bag) }
             ForEach(next.field,id:\.self) { i in
                 if let p = next.cells[i], let u = unit(p.unit) {
                     let source = table.cells.first(where:{ $0.value.id == p.id })?.key ?? i

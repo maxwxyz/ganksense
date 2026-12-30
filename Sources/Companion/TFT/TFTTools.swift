@@ -38,7 +38,7 @@ import CompanionCore
         let size = open ? CGSize(width:min(740,area.width),height:min(770,area.height)) : CGSize(width:42,height:42)
         let anchor = model.coordinator.settings.desk.positions["TFT gear"] ?? HUDPlacement(x:0.97,y:0.95)
         let frame = CGRect(origin:anchor.origin(in:area,size:size),size:size)
-        if frame != w.frame { w.setFrame(frame,display:true) }
+        if frame != w.frame && (open || NSEvent.pressedMouseButtons.isMultiple(of:2)) { w.setFrame(frame,display:true) }
         raise()
     }
 }

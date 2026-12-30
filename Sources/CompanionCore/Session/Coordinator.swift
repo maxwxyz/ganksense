@@ -53,6 +53,10 @@ public final class Coordinator {
         guard phase == .inGame, let game = session, let snapshot, liveStatus == .connected,
               snapshot.isSummonersRift || snapshot.isPracticeTool, let time = snapshot.gameData?.gameTime,
               time > 0, snapshot.me != nil, action != .collected || !snapshot.localPlayerDead else { return }
+        if action == .collected || action == .clear {
+            game.notes.collect(crest.rawValue)
+            campClocks = game.notes.active(at:time)
+        }
         game.timers.mark(crest, action, at: time)
         buffReadings = game.timers.readings(snapshot, settings: settings)
     }

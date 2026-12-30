@@ -62,3 +62,28 @@ import Foundation
     #expect(board.probability(copies:2,rate:100,budget:2,pool:10,available:1) == 0)
 }
 
+
+@Test func resetHUDRestoresVisibilityAndPreservesPrivacySwitch() {
+    var s = Settings()
+    s.desk.remember = false
+    s.desk.focus = ["league"]
+    s.desk.set("mid","fight","tab",second:false,enabled:true)
+    s.restoreGameHUD()
+    #expect(s.desk.focus.isEmpty)
+    s.resetOverlay()
+    #expect(s.desk.routes.isEmpty)
+    #expect(!s.desk.remember)
+}
+@Test func oneCampDoesNotRenewTheOtherSideOrLoseItsPickupOnClear() {
+    var n = RiftNotes()
+    let left = CGPoint(x:0.23,y:0.56)
+    let right = CGPoint(x:0.72,y:0.31)
+    n.mark("Blue",at:left,time:15,duration:300)
+    n.mark("Blue",at:right,time:18,duration:300)
+    #expect(n.pickup(for:n.clocks[0],at:74,window:60) == 1)
+    #expect(n.pickup(for:n.clocks[1],at:74,window:60) == 4)
+    n.collect("Blue")
+    #expect(n.pickup(for:n.clocks[1],at:75,window:60) == 0)
+    #expect(n.active(at:80).count == 2)
+}
+

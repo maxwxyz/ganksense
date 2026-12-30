@@ -14,7 +14,7 @@ package struct DeskLayout: Codable, Equatable, Sendable {
     package var saved = [String:RoleCards]()
     package var mapLayers = Set(["marks","boss","pickup","camp"])
     package var durations = [String:Int]()
-    package var remember = true
+    package var remember = false
     package var manualMapOnly = false
     package var tftGear = true
     package var tftPhase = "Late"
@@ -75,6 +75,7 @@ package struct RiftNotes: Equatable, Sendable {
         package var point: CGPoint?
         package var time: Double
         package var duration: Int
+        package var picked:Bool?
         package init(title:String, point:CGPoint?, time:Double, duration:Int) {
             self.title = title
             self.point = point
@@ -101,6 +102,15 @@ package struct RiftNotes: Equatable, Sendable {
             erase(near:point)
             clocks = active(at:time)
             clocks.append(row)
+        }
+    }
+    package func pickup(for entry:Entry,at time:Double,window:Int) -> Int {
+        guard entry.picked != true, Crest(rawValue:entry.title) != nil, entry.remaining(time) > 0 else { return 0 }
+        return max(0,Int(ceil(entry.time + Double(window) - time)))
+    }
+    package mutating func collect(_ title:String) {
+        if let index = clocks.lastIndex(where: { $0.title == title && $0.picked != true }) {
+            clocks[index].picked = true
         }
     }
     package mutating func erase(near point:CGPoint) {

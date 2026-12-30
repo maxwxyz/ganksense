@@ -49,10 +49,11 @@ struct RiftLayer: View {
                     if layers.contains("camp") {
                         badge(String(format:"%d:%02d",seconds/60,seconds%60),p,.white)
                     }
-                    if layers.contains("pickup"), let crest = Crest(rawValue:entry.title),
-                       let pickup = c.buffReadings.first(where: { $0.pickup && $0.label.hasPrefix(crest.rawValue) }),
-                       c.campClocks.last(where: { $0.title == entry.title })?.id == entry.id {
-                        badge("↓ " + pickup.clock,p,crest == .red ? .orange : .cyan,-17)
+                    if layers.contains("pickup"), let crest = Crest(rawValue:entry.title) {
+                        let left = RiftNotes().pickup(for:entry,at:time,window:c.settings.pickupSeconds)
+                        if left > 0 {
+                            badge("↓ " + String(format:"%d:%02d",left/60,left%60),p,crest == .red ? .orange : .cyan,-17)
+                        }
                     }
                 }
             }

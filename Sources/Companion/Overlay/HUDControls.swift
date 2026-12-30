@@ -142,10 +142,10 @@ final class GearHandle:NSView {
         !Set(state.visibleCards).isDisjoint(with: detachedCards)
     }
     private var detachedCards: Set<OverlayModule> {
-        let saved = model.coordinator.settings.hudLayouts[
+        let saved = model.coordinator.settings.quickHUD ? model.coordinator.settings.hudLayouts[
             model.coordinator.settings.layoutKey(display:screen,area:canvas.frame,
                 mode:model.coordinator.snapshot?.isHowlingAbyss == true ? "ARAM":"SR",moment:state.moment)
-        ] ?? [:]
+        ] ?? [:] : [:]
         return Set(saved.keys.compactMap(OverlayModule.init(rawValue:))).union(state.rails.overflow.keys)
     }
     var hitSurface: (NSWindow,[OverlayModule])? {
@@ -195,7 +195,7 @@ final class GearHandle:NSView {
                 canvas.orderFrontRegardless()
             }
         } else if canvas.isVisible { canvas.orderOut(nil) }
-        if s.showGear && !model.editingHUD {
+        if s.quickHUD && s.showGear && !model.editingHUD {
             let size = CGSize(width:side,height:side)
             let safe = NSScreen.screens.first { GameScreen.displayID($0) == id }?.safeAreaInsets.top ?? 0
             let area = rect.insetBy(dx:8,dy:8)
@@ -348,7 +348,7 @@ private struct HUDCanvas:View {
         GeometryReader { proxy in
             let rect = CGRect(origin:.zero,size:proxy.size)
             let extra = Dictionary(uniqueKeysWithValues:state.rails.overflow.map { ($0.key.rawValue,$0.value) })
-            let saved = (settings.hudLayouts[key(rect)] ?? [:]).merging(extra) { own,_ in own }
+            let saved = (settings.quickHUD ? settings.hudLayouts[key(rect)] ?? [:] : [:]).merging(extra) { own,_ in own }
             ZStack(alignment:bottom ? .bottom : .top) {
                 Color.black.opacity(edit ? 0.25:0)
                 ForEach(OverlayModule.allCases,id:\.self) { card in

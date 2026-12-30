@@ -58,6 +58,7 @@ public struct Settings: Codable, Sendable, Equatable {
     /// Explicit recovery from the companion-only setup. Keep the requested game
     /// monitor, companion, layout, and any extra pins the player has selected.
     package mutating func restoreGameHUD() {
+        desk.focus.remove(desk.profile)
         overlayEnabled = true
         showWhileHoldingTab = true
         showJunglerLine = true
@@ -68,6 +69,9 @@ public struct Settings: Codable, Sendable, Equatable {
     /// privacy choices, practice targets and TFT plans are independent.
     package mutating func resetOverlay() {
         let defaults = Settings()
+        let remember = desk.remember
+        desk = defaults.desk
+        desk.remember = remember
         overlayEnabled = defaults.overlayEnabled
         shortcutKeys = [:]
         showGear = defaults.showGear

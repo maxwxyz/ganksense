@@ -430,6 +430,10 @@ struct TFTResultsView: View {
                     description:Text("Results require a confirmed game ID and local placement from the League client."))
             }
             List {
+                ForEach(book.history.byStyle) { row in
+                    Text("\(row.name) · \(row.count) · Ø \(row.average,specifier:"%.2f") · Top 4 \(row.top4,format:.percent)")
+                        .foregroundStyle(.teal)
+                }
                 ForEach(book.history.summary) { row in
                     Text("\(row.name) · \(row.count) games · Avg. \(row.average,specifier:"%.2f") · Top 4 \(row.top4,format:.percent)")
                         .font(.headline)
@@ -494,7 +498,7 @@ struct TFTPracticeTiles: View {
 
 #if DEBUG
 @MainActor
-func renderTFTChecks(_ capture: HUDCapture) throws {
+func renderTFTChecks(_ capture: HUDCapture, model:AppModel) throws {
     let json = """
     {"metadata":{"patch":"19.2","lobbyRank":"Fixture"},"data":[
         {"id":"example","name":{"en_US":"Example · K/DA"},"stat":{"opTier":"S","label":{"compsCount":800,"avgPlacement":4.3}},
@@ -517,8 +521,22 @@ func renderTFTChecks(_ capture: HUDCapture) throws {
     try capture.write("comp-detail") {
         TFTDetail(book:book,deck:deck,editable:true).padding(20).frame(width:820).background(.background)
     }
+    let ref = model.tftReference
+    let original = ref.table
+    defer { ref.table = original }
+    var sample = TFTTable()
+    for member in deck.units { sample.add(member.unit.id) }
+    sample.swap(28,27)
+    sample.cells[27]?.stars = 2
+    sample.swap(29,3)
+    sample.level = 3
+    ref.table = sample
     try capture.write("tft-overlay") {
-        TFTCompactDeck(deck:deck,book:book).frame(width:capture.size.width - 320,alignment:.trailing)
+        HStack(spacing:32) {
+            TFTTableView(model:model,catalog:catalog).padding().frame(width:660,height:730,alignment:.top)
+                .clipped().background(.background)
+            TFTCompactDeck(deck:deck,book:book).frame(width:260)
+        }.frame(width:capture.size.width - 160,alignment:.trailing)
     }
 }
 #endif

@@ -172,3 +172,15 @@ private let fixture = """
     #expect(table.proposal(c,deck:nil).cells.count == table.cells.count)
 }
 
+
+@Test func resultsShowMissedStarsAndNeverMixPatches() throws {
+    let c = try #require(TFTCatalog.bundled)
+    let deck = try #require(try TFTDeck.decode(fixture,catalog:c).first)
+    let json = #"{"gameId":7,"localPlayer":{"ffaStanding":5,"boardPieces":[{"name":"DA_19_Ahri","level":1}]}}"#
+    let result = try JSONDecoder().decode(TFTResult.self,from:Data(json.utf8))
+    var history = TFTArchive(directory:nil)
+    try history.record(result,deck:deck,catalog:c)
+    #expect(history.matches[0].missing.contains("Ahri ★ → ★★"))
+    #expect(history.byStyle.first?.count == 1)
+    #expect(history.byStyle.first?.name.contains(deck.patch) == true)
+}

@@ -27,6 +27,8 @@ package struct TFTTable: Equatable, Sendable {
     package var pool = 0
     package var remaining = 0
     package var spread = false
+    package var guardCarry = false
+    package var stack = false
     package init() {}
     package var count:Int { min(28,max(1,slots > 0 ? slots : level)) }
     package var field:[Int] { cells.keys.filter { $0 < 28 }.sorted() }
@@ -102,8 +104,10 @@ package struct TFTTable: Equatable, Sendable {
         for index in chosen {
             guard let p = cells[index] else { continue }
             let unit = data[p.unit]
-            let front = spread ? [0,6,3,1,5,2,4] : [3,2,4,1,5,0,6]
-            let back = spread ? [21,27,24,22,26,23,25] : [27,26,21,22,25,23,24]
+            let front = spread ? [0,6,3,1,5,2,4] : guardCarry ? [3,26,4,2,5,0,6] :
+                        stack ? [5,6,4,3,2,1,0] : [3,2,4,1,5,0,6]
+            let back = spread ? [21,27,24,22,26,23,25] : guardCarry ? [27,25,24,23,22,21] :
+                       stack ? [27,26,25,24,23,22,21] : [27,26,21,22,25,23,24]
             let preferred = unit?.front == true ? front : (unit?.range ?? 2) > 1 ? back : [10,11,9,12,8]
             let options = preferred + Array(0..<28)
             if let cell = options.map({ mirror ? $0/7*7+6-$0%7 : $0 }).first(where:{ next.cells[$0] == nil }) {
