@@ -11,7 +11,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {port: p14-hud, sha: "7072dbb5ec59fd76d56b48bdba8d0330fd3837d4"}
+          - {port: p14-hud, sha: "5902f44d28c453bcbb49c3bbd517ee499a05b274"}
     name: macOS ${{ matrix.port }}
     runs-on: macos-26-intel
     timeout-minutes: 18
@@ -38,7 +38,7 @@ jobs:
       max-parallel: 3
       matrix:
         include:
-          - {port: p14-hud, sha: "7072dbb5ec59fd76d56b48bdba8d0330fd3837d4"}
+          - {port: p14-hud, sha: "5902f44d28c453bcbb49c3bbd517ee499a05b274"}
     name: Linux ${{ matrix.port }}
     runs-on: ubuntu-latest
     container: swift:6.2
