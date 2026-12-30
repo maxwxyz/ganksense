@@ -25,6 +25,11 @@ struct OverlayDiagnosticsView: View {
                 else { Text("No press detected") }
             }.padding(.vertical, 8)
             RowDivider()
+            LabeledContent("Last shopping view request") {
+                if let time = model.lastShop { Text(time, style: .time) }
+                else { Text("None yet") }
+            }.padding(.vertical, 8)
+            RowDivider()
             if !diagnostics.cards.isEmpty {
                 DisclosureGroup(model.coordinator.uiLanguage == "de" ? "Karten nach Ansicht" : "Cards by view") {
                     ForEach(diagnostics.cards, id: \.date) { entry in
