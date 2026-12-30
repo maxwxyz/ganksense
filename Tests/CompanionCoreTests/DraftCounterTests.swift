@@ -62,3 +62,15 @@ extension DraftCounterTests {
         #expect(counters.opponent == nil)
     }
 }
+
+extension DraftCounterTests {
+    @Test func stalePositivePickAfterBanDoesNotEndDraft() throws {
+        let session = try #require(LCUClient.decodeChampSelect(Data(#"""
+        {"localPlayerCellId":0,"bans":{"myTeamBans":[222]},
+        "myTeam":[{"cellId":0,"championId":222,"assignedPosition":"bottom"}],
+        "theirTeam":[{"cellId":5,"championId":51,"assignedPosition":"bottom"}]}
+        """#.utf8)))
+        #expect(session.championKey == nil)
+        #expect(session.step == .pick)
+    }
+}

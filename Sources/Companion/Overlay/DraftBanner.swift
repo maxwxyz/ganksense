@@ -27,7 +27,7 @@ struct DraftBanner: View {
         .font(LeagueTheme.body(11))
         .foregroundStyle(LeagueTheme.text)
         .padding(.leading, 14)
-        .padding(.trailing, width < 500 ? 8 : 64)
+        .padding(.trailing, width < 600 ? 8 : 64)
         .padding(.vertical, slim ? 5 : 10)
         .environment(\.locale,model.uiLocale)
         .frame(width: width, height: slim ? 46 : nil, alignment: .leading)
@@ -42,9 +42,10 @@ struct DraftBanner: View {
         return label + (counters.opponent ?? "") + guess + " · OP.GG"
     }
 
-    private var counterRow: some View {
+    @ViewBuilder private var counterRow: some View {
+        if !slim && width < 720 { Text(counterTitle).foregroundStyle(LeagueTheme.gold) }
         HStack(spacing: 8) {
-            if !slim || width >= 500 { Text(counterTitle).foregroundStyle(LeagueTheme.gold) }
+            if width >= 720 || (slim && width >= 500) { Text(counterTitle).foregroundStyle(LeagueTheme.gold) }
             ForEach(counters.options, id: \.championKey) { row in
                 HStack(spacing: 4) {
                     if !slim {

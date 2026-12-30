@@ -538,6 +538,8 @@ private struct CompanionBoard: View {
     @ViewBuilder private var draft: some View {
         if model.draftStep != .finish {
             DraftBanner(model: model, width: 550, slim: false)
+        } else {
+            DraftSynergyView(model: model)
         }
         DraftControls(model: model)
         if let build = model.shownBuild {

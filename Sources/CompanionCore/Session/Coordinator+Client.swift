@@ -117,8 +117,6 @@ extension Coordinator {
             prefetchKey = nil
             spellGuard = SpellGuard()
             if Self.preGamePhases.contains(p), champSelectInfo != nil { clearSelection() }
-        }
-        if p != .champSelect {
             draftCounters.reset()
             advisor.leftChampSelect(keepMatchup: !Self.preGamePhases.contains(p))
         }
