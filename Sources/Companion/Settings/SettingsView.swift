@@ -552,8 +552,8 @@ private struct OverlaySettings: View {
                        hint: "Match the shop key to League. Press it to toggle the cards for up to 20 seconds. Escape hides them. For mouse clicks, set the gold button in the in-game HUD menu.") {
                 SettingSwitch(isOn: model.setting(\.showShopOverlay))
             }
-            if model.coordinator.settings.shopButton != nil {
-                Button("Forget gold button position") { model.setting(\.shopButton).wrappedValue = nil }
+            if model.coordinator.settings.shopButton != nil || model.coordinator.settings.goldProfiles[model.calibrationID] != nil {
+                Button("Forget gold button position") { model.forgetGoldPosition() }
             }
             RowDivider()
             SettingRow(title: "Show while holding Tab",
@@ -585,6 +585,7 @@ private struct OverlaySettings: View {
             duration("Camp respawn", \.campSeconds, maximum: 600)
         }
         SettingsSection(header: "Display") {
+            MapSettings(model:model)
             SettingRow(title: "Minimap on left") { SettingSwitch(isOn: model.setting(\.minimapLeft)) }
             SettingRow(title: "League HUD scale") {
                 SliderControl(value: model.setting(\.leagueHUDSize), range: 0.7...1.3, step: 0.05)
@@ -923,7 +924,7 @@ struct HUDKeysEditor: View {
                             ForEach(HUDModifier.allCases,id:\.self) { Text(verbatim:$0.rawValue).tag($0) }
                         }.labelsHidden().frame(width:74)
                     }
-                    Picker("Key",selection:Binding(get:{settings.shortcutKeys[key.name] ?? key.code},set:{ value in
+                    Picker("Key",selection:Binding(get:{model.resolvedHUDKeys[key.name] ?? key.code},set:{ value in
                         var s = settings
                         s.shortcutKeys[key.name] = value
                         model.coordinator.updateSettings(s)

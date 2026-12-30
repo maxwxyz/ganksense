@@ -65,9 +65,23 @@ public final class Coordinator {
     public internal(set) var jungler: JunglerStatus?
     package internal(set) var laneGuide: LaneGuide?
 
+    package internal(set) var mapBook = MapBook()
+
+    package func placeMap(_ kind: MapBook.Kind, point: CGPoint, remove: Bool = false) {
+        guard phase == .inGame, liveStatus == .connected, let game = session, let snapshot,
+              snapshot.isSummonersRift || snapshot.isPracticeTool, let now = snapshot.gameData?.gameTime else { return }
+        if remove { mapBook.remove(near:point) }
+        else { mapBook.place(kind, point:point, now:now) }
+        updateLaneGuide(game, snapshot)
+    }
+
     package func markLane(_ mark: LaneMark) {
         guard phase == .inGame, liveStatus == .connected, let game = session, let snapshot,
               snapshot.isSummonersRift || snapshot.isPracticeTool, let now = snapshot.gameData?.gameTime else { return }
+        if mark == .clear { mapBook = MapBook() }
+        else if [.top,.mid,.bot].contains(mark), let old = mapBook.notes.first(where: { $0.kind == .jungle }) {
+            mapBook.remove(near:old.point, kind:.jungle)
+        }
         game.laneNotebook.mark(mark, now: now)
         updateLaneGuide(game, snapshot)
     }
@@ -83,7 +97,20 @@ public final class Coordinator {
                                            support: support, objectiveSeconds: objective?.seconds,
                                            wardCost: wardCost, prioritizeItem: suggestion?.costRemaining == 0)
         if laneGuide != next { laneGuide = next }
-        let line = settings.showJunglerLine ? game.laneNotebook.indicator(s, event: jungler) : nil
+        var line = settings.showJunglerLine ? game.laneNotebook.indicator(s, event: jungler) : nil
+        if let now = s.gameData?.gameTime, !mapBook.notes.isEmpty {
+            let enemy = JunglerTracker.enemyJungler(in:s)
+            var book = mapBook
+            book.expire(now:now, dead:enemy?.isDead == true || jungler?.isDead == true)
+            if book != mapBook { mapBook = book }
+            if settings.showJunglerLine, let note = book.notes.first(where:{ $0.kind == .jungle }),
+               note.time >= (line?.locationTime ?? 0) {
+                var seen = JunglerStatus(champion:enemy?.championName ?? "",state:.marked(note.label))
+                seen.eventTime = note.time
+                seen.ageSeconds = Int(now-note.time)
+                line = seen
+            }
+        }
         if jungleIndicator != line { jungleIndicator = line }
     }
     /// item gold lead for the overlay; nil when disabled, unsupported or unknown. assigned only on change.

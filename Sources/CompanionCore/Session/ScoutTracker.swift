@@ -101,7 +101,29 @@ public final class ScoutTracker {
                 self.roleSamples = TierPace.samples(board: current, histories: histories)
                 let flagged = ScoutFlags.compute(board: current, histories: histories)
                 if flagged != current { self.board = flagged }
-                if complete { break }
+                if complete {
+                    // Names sometimes arrive after ranks. Re-read only the local roster,
+                    // and only accept explicit names matching a unique player and pick.
+                    if flagged.players.contains(where: { $0.gameName.isEmpty && $0.puuid != nil }) {
+                        do { try await sleep(.seconds(2)) } catch { return }
+                        guard !Task.isCancelled, let roster = await source.scoutRoster(), !Task.isCancelled,
+                              var refreshed = self.board else { return }
+                        let players = roster.teams.flatMap(\.players)
+                        for t in refreshed.teams.indices {
+                            for i in refreshed.teams[t].players.indices {
+                                let player = refreshed.teams[t].players[i]
+                                guard player.gameName.isEmpty, let id = player.puuid, !id.isEmpty else { continue }
+                                let matches = players.filter { $0.puuid == id && $0.championKey == player.championKey }
+                                if matches.count == 1, let match = matches.first, !match.gameName.isEmpty {
+                                    refreshed.teams[t].players[i].gameName = match.gameName
+                                    refreshed.teams[t].players[i].tagLine = match.tagLine
+                                }
+                            }
+                        }
+                        if self.board != refreshed { self.board = refreshed }
+                    }
+                    break
+                }
             }
         }
     }

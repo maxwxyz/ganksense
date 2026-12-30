@@ -114,6 +114,49 @@ final class OverlayController {
             time: game?.gameData?.gameTime ?? 0, starting: coordinator.settings.isPinned(.nextBuy) &&
             coordinator.suggestion?.reasons.contains("starting item") == true, shop:tab.shopOpen)
     }
+    private let maps = MapPanels()
+    private var leagueRead:Task<Void,Never>?
+    private var mapFrame:CGRect?
+    private func readSettings(_ enabled:Bool) {
+        guard enabled else {
+            leagueRead?.cancel()
+            leagueRead = nil
+            if !coordinator.settings.readLeagueSettings { model.leaguePreferences = nil }
+            return
+        }
+        guard leagueRead == nil else { return }
+        leagueRead = Task { [weak self] in
+            let values = await Task.detached(priority:.utility) { LeagueConfig.read() }.value
+            guard !Task.isCancelled, let self else { return }
+            self.model.leaguePreferences = values
+            self.update()
+        }
+    }
+
+    private func prepareMap(_ area:GameScreen.Area?, rift:Bool) {
+        var keys = [Int:MapBook.Kind]()
+        defer { tab.mapKeys = keys }
+        guard let area else { mapFrame = nil; maps.close(); return }
+        let prefs = model.leaguePreferences
+        let settings = coordinator.settings
+        let profile = "\(area.display ?? 0)_\(Int(area.frame.width))_\(Int(area.frame.height))_\(rift ? "SR" : "ARAM")_"
+            + (prefs?.signature ?? "manual_\(settings.minimapLeft)_\(settings.leagueHUDSize)")
+        if profile != model.calibrationID {
+            model.calibrationID = profile
+            learnShopUntil = nil
+            maps.close()
+        }
+        mapFrame = rift ? area.frame : nil
+        guard settings.watchMinimapKeys, settings.readLeagueSettings, rift, let prefs else { return }
+        let modes:[String:MapBook.Kind] = ["Ward":.ward,"Missing":.missing,"Danger":.danger,"Vision":.need,"Clear":.clear]
+        for (name,kind) in modes {
+            guard let value = prefs.keys[name], prefs.keys.values.filter({$0 == value}).count == 1,
+                  let code = HUDKeys.keys.first(where: { $0.name.uppercased() == value })?.code,
+                  !["Shop","Scoreboard","Toggle"].contains(where:{ tab.bindings[$0] == code }) else { continue }
+            keys[code] = kind
+        }
+    }
+
     private var learnShopUntil: TimeInterval?
     private var shopClickArea: CGRect?
     private var frozen = false
@@ -157,9 +200,20 @@ final class OverlayController {
             self.update()
         }
         model.tryHUD = { [weak self] in self?.test($0) }
+        model.showMapBorder = { [weak self] learn in
+            guard let self, self.tab.gameFrontmost, let frame = self.mapFrame, !self.frozen else { return }
+            self.quickHUD.close()
+            self.maps.preview(self.model,frame:frame,learn:learn)
+        }
+        tab.onMapKey = { [weak self] kind, pointer in
+            guard let self, let frame = self.mapFrame, !self.maps.busy, self.testMoment == nil,
+                  let point = MapGeometry.point(pointer,in:MapPanels.rect(self.model,frame:frame)) else { return }
+            self.coordinator.placeMap(kind,point:point)
+            self.model.feedback(kind.rawValue)
+        }
         model.learnShopButton = { [weak self] in self?.learnShopButton() }
         tab.onShopClick = { [weak self] point in self?.shopClick(point) }
-        tab.quickOpen = { [weak self] in self?.quickHUD.isOpen == true || self?.model.editingHUD == true }
+        tab.quickOpen = { [weak self] in self?.quickHUD.isOpen == true || self?.model.editingHUD == true || self?.maps.busy == true }
         tab.onUnavailable = { [weak self] keys in
             if self?.model.unregisteredKeys != keys { self?.model.unregisteredKeys = keys }
         }
@@ -171,6 +225,7 @@ final class OverlayController {
         tab.onMarkLane = { [weak self] mark in self?.coordinator.markLane(mark); self?.model.feedback(mark.rawValue) }
         tab.onShopChange = { [weak self] trigger in
             guard let self else { return }
+            self.model.overlayDiagnostics.trace(trigger.rawValue + (self.tab.shopOpen ? " → shop" : " → closed"))
             if self.tab.shopOpen {
                 self.model.lastShop = (.now, trigger)
                 self.coordinator.scout.dismissOpening()
@@ -259,6 +314,7 @@ final class OverlayController {
         if feed == .frozen, shown, settings.overlayEnabled, !model.popoverOpen, preview == .off {
             tab.syncFrontmost()
             if tab.gameFrontmost {
+                maps.close()
                 controls.freeze()
                 learnShopUntil = nil
                 frozen = true
@@ -273,7 +329,11 @@ final class OverlayController {
             frozen = false
             for window in [panel, otherPanel] where window.isVisible { window.alphaValue = 1 }
         }
-        tab.bindings = settings.shortcutKeys
+        readSettings(settings.readLeagueSettings && c.phase == .inGame && !c.tft.active && !model.isDemo)
+        tab.bindings = model.resolvedHUDKeys
+        if let code = tab.bindings["Toggle"], [tab.bindings["Shop"] ?? 35,tab.bindings["Scoreboard"] ?? 48].contains(code) {
+            tab.bindings.removeValue(forKey:"Toggle")
+        }
         tab.modifiers = settings.markModifiers
         if let snapshot = c.snapshot { tab.updateDeath(snapshot.localPlayerDead) }
         let running = feed == .live && !model.popoverOpen
@@ -309,8 +369,10 @@ final class OverlayController {
             learnShopUntil = nil
             model.feedback("Position not saved")
         }
-        let watchButton = gameActive && shopEnabled && (learnShopUntil != nil || settings.shopButton != nil)
-        let gameArea = gameActive && (quick || watchButton) ? targetArea() : nil
+        let gameArea = gameActive ? targetArea() : nil
+        prepareMap(gameArea,rift:c.snapshot?.isSummonersRift == true || c.snapshot?.isPracticeTool == true)
+        let saved = settings.goldProfiles[model.calibrationID] ?? settings.shopButton
+        let watchButton = gameActive && shopEnabled && (learnShopUntil != nil || saved != nil)
         // Toggling the Dock can change visibleFrame without moving the game's gold counter.
         shopClickArea = watchButton ? gameArea?.frame : nil
         if !gameActive || !quick {
@@ -352,6 +414,7 @@ final class OverlayController {
                 augments: snapshot.isHowlingAbyss ? c.augments : [],
                 goldLead: c.goldLead)
             content.language = c.uiLanguage
+            content.focusRole = snapshot.isHowlingAbyss ? nil : snapshot.me?.position.flatMap(Role.init(livePosition:))?.rawValue.uppercased()
             content.report = c.roleAnalysis(snapshot)?.summary
             if !settings.artEnabled { content.nextIconURL = nil; content.thenIconURL = nil }
             else if let j = JunglerTracker.enemyJungler(in:snapshot) {
@@ -378,6 +441,10 @@ final class OverlayController {
                         let amount = now.reduce(0) { $0 + $1.cost }
                         content.shopping = ["Buy now: " + now.map { c.displayItem($0) }.joined(separator: " + ") + " = \(amount)g"]
                     }
+                }
+                if suggestion.costRemaining > 0, let wallet = snapshot.activePlayer?.currentGold,
+                   let budget = Int(exactly:wallet.rounded(.down)) {
+                    content.shopping += c.shoppingOptions(parts,gold:budget)
                 }
                 if let extra = suggestion.optionalComponent { content.shopping.append("Optional · " + c.displayItem(extra)) }
                 if let build = c.baseBuild {
@@ -498,11 +565,12 @@ final class OverlayController {
                 update()
                 return
             }
-            settings.shopButton = target
+            settings.goldProfiles[model.calibrationID] = target
+            settings.shopButton = nil
             coordinator.updateSettings(settings)
             model.feedback("Gold button saved")
         } else {
-            guard settings.shopButton?.matches(point, in: area, aram: snapshot.isHowlingAbyss) == true else { return }
+            guard (settings.goldProfiles[model.calibrationID] ?? settings.shopButton)?.matches(point, in: area, aram: snapshot.isHowlingAbyss) == true else { return }
         }
         tab.showShop(from: .button)
     }
@@ -602,9 +670,11 @@ final class OverlayController {
                                 scoreboard: state.moment == .tab || state.moment == .shop || tab.shopOpen,
                                 timer: state.previewEndsAt != nil,
                                 exactScale: exactScale, heights: state.cardHeights, reference: state.layoutReference,
-                                readable: true, minimapLeft: settings.minimapLeft, hudSize: CGFloat(settings.leagueHUDSize),
+                                readable: true, minimapLeft: model.leaguePreferences?.mapLeft ?? settings.minimapLeft,
+                                hudSize: CGFloat(model.leaguePreferences?.hud.map { min(1.3,max(0.7,$0)) } ?? settings.leagueHUDSize),
                                 safeTop: screen?.safeAreaInsets.top ?? 0)
         let stamp = state.stamp(rails.main.cards) + "/" + state.stamp(rails.opposite.cards)
+        set(\.rails, rails)
         let rebuild = stamp != lastLayout || restart
         if rebuild {
             state.bounds.removeAll()
@@ -624,7 +694,6 @@ final class OverlayController {
             restart = false
             model.overlayDiagnostics.trace((testMoment == nil ? "Layout " : "Test ") + stamp)
         }
-        set(\.rails, rails)
         let changedDisplay = rebuild || targetDisplay != area.display
         targetDisplay = area.display
         orderNote = ""
@@ -752,6 +821,9 @@ final class OverlayController {
         let detected = liveMoment()
         if preview == .off && model.hudMoment != detected { model.hudMoment = detected }
         let moment = preview != .off ? previewMoment : (testMoment ?? detected)
+        let drawMap = preview == .off && moment == .tab && coordinator.settings.showTabMap &&
+            !model.editingHUD && !quickHUD.isOpen && tab.gameFrontmost && (mapFrame != nil || testMoment == .tab)
+        maps.refresh(model,area:drawMap || maps.busy ? targetArea() : nil,show:drawMap,sample:testMoment != nil)
         let shop = preview == .off && tab.shopOpen
         let raise = OverlayVisibility.raisePanels(active: state.active, from: state.moment, to: moment,
                                                   shopChanged: shop != previousShop)
@@ -840,6 +912,7 @@ final class OverlayController {
     }
 
     private func hide() {
+        maps.close()
         guard shown else { return }
         shown = false
         lastLayout = ""

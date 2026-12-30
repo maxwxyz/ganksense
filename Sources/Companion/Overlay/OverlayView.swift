@@ -36,6 +36,7 @@ struct OverlayContent: Equatable {
     var partIcons = [URL]()
     var jungleIcon: URL?
     var language = "en"
+    var focusRole: String?
     var report: String?
 
     var isEmpty: Bool {
@@ -128,7 +129,8 @@ final class OverlayState {
         let rows = content.timers.isEmpty ? 0 : 40 + 20 * content.timers.count
         sizes[.timers] = moment == .dead ? 56 : CGFloat(controls + rows + (content.soul == nil ? 0 : 20))
         sizes[.nextBuy] = moment == .shop ? 110 : (moment == .alive && content.report != nil ? 103 : 64)
-        sizes[.shopping] = (sizes[.shopping] ?? 100) + (content.partIcons.isEmpty ? 22 : 46)
+        let alternative = content.shopping.contains { $0.hasPrefix("Or ") || $0.hasPrefix("Oder ") }
+        sizes[.shopping] = (alternative ? 19 : 0) + (sizes[.shopping] ?? 100) + (content.partIcons.isEmpty ? 22 : 46)
         sizes[.insights] = 100
         return sizes
     }
@@ -242,7 +244,7 @@ struct OverlayView: View {
         case .pace:
             if let pace = c.pace { PaceCard(pace: pace) }
         case .spells:
-            SpellLoadouts(players: c.spells)
+            SpellLoadouts(players: c.spells, focusRole:c.focusRole)
         case .timers:
             VStack(spacing: 4 * stack.scale) {
                 if state.moment == .tab, let duration = c.pickupDuration {
@@ -351,7 +353,7 @@ struct OverlayView: View {
                 }
                 ForEach(Array(c.shopping.enumerated()), id: \.offset) { line in
                     GameLabel(line.element).font(.system(size: 12 * stack.scale, weight: .medium))
-                        .lineLimit(line.element.hasPrefix("Buy now:") ? 3 : 1)
+                        .lineLimit(line.element.hasPrefix("Buy now:") ? 3 : (line.element.hasPrefix("Or ") || line.element.hasPrefix("Oder ") ? 2 : 1))
                 }
                 if let source = c.source {
                     GameLabel(source).foregroundStyle(LeagueTheme.muted)

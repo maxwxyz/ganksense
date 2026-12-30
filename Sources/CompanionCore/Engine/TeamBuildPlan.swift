@@ -72,7 +72,7 @@ package struct TeamBuildPlan: Equatable, Sendable {
         let known = allies.count == 5 && allies.allSatisfy { player in
             player.hasInventory && player.items.allSatisfy { engine.catalog.item($0.itemID) != nil }
         }
-        if enemy.healing >= 0.45 {
+        if enemy.healing >= 0.45 || !antiHeal.isEmpty {
             if antiHeal.isEmpty {
                 plan.append(known ? "Anti-heal missing · Pick one reliable applier" : "Healing threat · Check anti-heal coverage")
             } else {
