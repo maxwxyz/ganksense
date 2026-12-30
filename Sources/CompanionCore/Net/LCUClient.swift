@@ -299,9 +299,11 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
             $0.type?.lowercased() == "pick" && $0.completed != true
         }
         let activePicks = pendingPicks.filter { $0.isInProgress == true }
+        let bans = Set((s.bans?.myTeamBans ?? []) + (s.bans?.theirTeamBans ?? [])).filter { $0 > 0 }
         func championOrHover(_ member: CSSession.Member) -> Int? {
             let action = member.cellId.flatMap { id in activePicks.first { $0.actorCellId == id }?.championId }
-            return [member.championId, action, member.championPickIntent].compactMap { $0 }.first { $0 > 0 }
+            if let id = member.championId, id > 0 { return id }
+            return [action, member.championPickIntent].compactMap { $0 }.first { $0 > 0 && !bans.contains($0) }
         }
         let key = championOrHover(me)
         let role = me.assignedPosition.flatMap { Role(lcuPosition: $0) }
@@ -317,8 +319,7 @@ public final class LCUClient: ClientSource, RunePageWriter, ScoutSource, Matchma
         let enemyLocked = (s.theirTeam ?? []).compactMap { ($0.championId ?? 0) > 0 ? $0.championId : nil }
         let hasEnemyPositions = (s.theirTeam ?? []).contains { $0.assignedPosition.flatMap { Role(lcuPosition: $0) } != nil }
         // bans and locked picks: champions nobody can pick any more.
-        var gone = Set<Int>()
-        for id in (s.bans?.myTeamBans ?? []) + (s.bans?.theirTeamBans ?? []) where id > 0 { gone.insert(id) }
+        var gone = bans
         for member in (s.myTeam ?? []) + (s.theirTeam ?? []) {
             if let id = member.championId, id > 0 { gone.insert(id) }
         }
