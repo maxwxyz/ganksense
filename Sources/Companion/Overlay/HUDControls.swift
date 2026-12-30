@@ -137,6 +137,24 @@ private final class GearHandle:NSView {
         let stored = model.coordinator.settings.hudLayouts[layout(area)] ?? [:]
         return Set(stored.keys.compactMap(OverlayModule.init(rawValue:)))
     }
+    var hasVisibleCards: Bool {
+        canvas.isVisible && canvas.isOnActiveSpace && !model.editingHUD &&
+        !Set(state.visibleCards).isDisjoint(with: detachedCards)
+    }
+    private var detachedCards: Set<OverlayModule> {
+        let saved = model.coordinator.settings.hudLayouts[
+            model.coordinator.settings.layoutKey(display:screen,area:canvas.frame,
+                mode:model.coordinator.snapshot?.isHowlingAbyss == true ? "ARAM":"SR",moment:state.moment)
+        ] ?? [:]
+        return Set(saved.keys.compactMap(OverlayModule.init(rawValue:)))
+    }
+    var hitSurface: (NSWindow,[OverlayModule])? {
+        guard hasVisibleCards else { return nil }
+        return (canvas,OverlayModule.allCases.reversed().filter {
+            detachedCards.contains($0) && state.visibleCards.contains($0)
+        })
+    }
+
     func close() {
         for w in [gear,canvas,toast] where w.isVisible { w.orderOut(nil) }
         expiry?.cancel()
@@ -165,7 +183,10 @@ private final class GearHandle:NSView {
             if canvas.frame != rect { canvas.setFrame(rect,display:true) }
             canvas.alphaValue = 1
             canvas.ignoresMouseEvents = !model.editingHUD
-            canvas.orderFrontRegardless()
+            if !canvas.isVisible || !canvas.isOnActiveSpace || model.editingHUD ||
+                !canvas.occlusionState.contains(.visible) || area.order.position(of:canvas.windowNumber) == .behind {
+                canvas.orderFrontRegardless()
+            }
         } else if canvas.isVisible { canvas.orderOut(nil) }
         if s.showGear && !model.editingHUD {
             let size = CGSize(width:side,height:side)
@@ -181,7 +202,7 @@ private final class GearHandle:NSView {
         if model.controlExpires > Date(), lastToast != model.controlExpires {
             lastToast = model.controlExpires
             expiry?.cancel()
-            let label = Text("✓ " + model.lastControl).font(.headline).foregroundStyle(.white)
+            let label = Text("✓ " + model.uiLocale.gameLabel(model.lastControl)).font(.headline).foregroundStyle(.white)
                 .padding(8).background(.black.opacity(0.8),in:Capsule())
             toast.contentView = NSHostingView(rootView:label)
             toast.setFrame(CGRect(x:rect.midX-125,y:rect.maxY-120,width:250,height:40),display:true)
@@ -283,8 +304,16 @@ private struct HUDCanvas:View {
             }
         }.frame(width:size.width,height:size.height,alignment:.top)
             .contentShape(Rectangle())
+            .onGeometryChange(for:CGRect.self) { $0.frame(in:.named("hud-panel")) } action: { frame in
+                state.freeBounds[card] = frame
+            }
             .overlay {
-                if edit { RoundedRectangle(cornerRadius:8).stroke(selected == card ? LeagueTheme.gold : LeagueTheme.teal,lineWidth:2) }
+                if edit {
+                    RoundedRectangle(cornerRadius:8).stroke(selected == card ? LeagueTheme.gold : LeagueTheme.teal,lineWidth:2)
+                    Image(systemName:"arrow.down.right.and.arrow.up.left").padding(4)
+                        .background(LeagueTheme.navyDeep).foregroundStyle(LeagueTheme.gold)
+                        .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottomTrailing)
+                }
             }
             .gesture(DragGesture(minimumDistance:0,coordinateSpace:.named("canvas")).onChanged { event in
                 guard edit else { return }
@@ -321,7 +350,7 @@ private struct HUDCanvas:View {
                     }
                 }
                 if edit { editor(rect).zIndex(3) }
-            }.coordinateSpace(name:"canvas")
+            }.coordinateSpace(name:"canvas").coordinateSpace(name:"hud-panel")
         }.environment(\.locale,model.uiLocale).environment(\.colorScheme,.dark)
             .onChange(of:edit) { drag = nil; situation = state.moment }
     }

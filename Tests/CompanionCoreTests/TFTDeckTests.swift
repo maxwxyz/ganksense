@@ -134,3 +134,12 @@ private let fixture = """
     #expect(c.otherArtwork["trait:abc"] != nil)
     #expect(c.otherArtwork["invalid"] == nil)
 }
+
+@Test func supportItemsPrioritizeTeamUtility() throws {
+    let c = try #require(TFTCatalog.bundled)
+    let unit = try #require(c.units.first)
+    let support = TFTPreferences.items(unit,catalog:c,role:"Support")
+    let tank = TFTPreferences.items(unit,catalog:c,role:"Tank")
+    #expect(!support.isEmpty && support.first?.name != tank.first?.name)
+    #expect(support.allSatisfy { c.items.contains($0) })
+}

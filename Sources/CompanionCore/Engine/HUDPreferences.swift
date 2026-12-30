@@ -26,6 +26,12 @@ package struct HUDPlacement: Equatable, Codable, Sendable {
         self.scale = scale
     }
 
+    /// AppKit screens use a lower-left origin. SwiftUI measures from the top left.
+    package static func localMouse(_ point: CGPoint, in window: CGRect) -> CGPoint? {
+        guard window.contains(point) else { return nil }
+        return CGPoint(x: point.x - window.minX, y: window.maxY - point.y)
+    }
+
     package var factor: Double { min(1.6,max(0.92,scale)) }
 
     package func origin(in area:CGRect, size:CGSize) -> CGPoint {

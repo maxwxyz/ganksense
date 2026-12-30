@@ -27,6 +27,10 @@ extension Locale {
             if part.hasPrefix("Buy a pink on recall with "), let amount = part.split(separator:" ").first(where: {
                 $0.hasSuffix("g") && Int($0.dropLast()) != nil
             }) { return "Beim Rückruf \(amount) für ein Kontrollauge einplanen" }
+            if part.hasPrefix("Reroll for "), let split = part.range(of:" at level ") {
+                return "Auf Stufe \(part[split.upperBound...]) nach \(part[..<split.lowerBound].dropFirst(11)) suchen"
+            }
+            if part.hasSuffix(" board slots") { return String(part.dropLast(12)) + " Plätze" }
             if part.hasPrefix("Peel for ") { return "Schutz für " + part.dropFirst(9) }
             if part.hasPrefix("Survive burst from ") { return "Schutz vor dem Schaden von " + part.dropFirst(19) }
             if part.hasPrefix("Pressure "), let split = part.range(of:" only if "), part.hasSuffix(" can follow") {

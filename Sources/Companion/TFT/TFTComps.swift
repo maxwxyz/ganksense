@@ -204,8 +204,6 @@ struct TFTCompsView: View {
                         Button("Item alternatives") { book.fetch(model,details:deck) }
                             .disabled(!model.coordinator.settings.useOPGG || book.loading)
                         Spacer()
-                        Button("Use this comp") { model.tftReference.enabled = true }
-                            .disabled(model.tftReference.enabled)
                     }
                 }
                 ScrollView { TFTDetail(book:book,deck:deck,editable:!model.tftReference.locked) }

@@ -115,7 +115,16 @@ package struct TFTPreferences: Sendable, Codable, Equatable {
         var p = TFTPlan()
         p.carryName = unit.id
         let inferred = unit.role?.lowercased() ?? ""
-        let defensive = role == "Tank" || role == "Support" || (role == nil && (inferred.contains("tank") || inferred.contains("front")))
+        if role == "Support" || (role == nil && inferred.contains("support")) {
+            // Static utility examples, TFT Set 19.2 (bundled CommunityDragon snapshot).
+            // Only keep recipes that still exist in the selected catalog.
+            let utility = ["Morellonomicon", "Red Buff", "Ionic Spark", "Evenshroud", "Sunfire Cape",
+                           "Protector’s Vow", "Spear of Shojin"]
+            return utility.compactMap { name in
+                catalog.items.first { TFTPlan.key($0.name) == TFTPlan.key(name) && $0.components.count == 2 }
+            }
+        }
+        let defensive = role == "Tank" || (role == nil && (inferred.contains("tank") || inferred.contains("front")))
         let names = p.itemOptions(catalog:catalog).filter { $0.holder == (defensive ? p.front : p.dealer) }.map(\.name)
         return names.compactMap { name in catalog.items.first { $0.name == name } }
     }

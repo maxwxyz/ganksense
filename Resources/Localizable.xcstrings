@@ -669,7 +669,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spielfeld"
+            "value": "Aufstellung"
           }
         }
       }
@@ -2157,7 +2157,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Endaufstellung nach Kosten"
+            "value": "Endteam nach Kosten"
           }
         }
       }
@@ -2173,7 +2173,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kerngegenstände"
+            "value": "Kernitems"
           }
         }
       }
@@ -7550,6 +7550,214 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nächster möglicher Schritt im Build"
+          }
+        }
+      }
+    },
+    "Example plan": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example plan"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beispielplan"
+          }
+        }
+      }
+    },
+    "Alive": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alive"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lebend"
+          }
+        }
+      }
+    },
+    "just now": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "just now"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "gerade eben"
+          }
+        }
+      }
+    },
+    "<1 min ago": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "<1 min ago"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vor <1 Min."
+          }
+        }
+      }
+    },
+    "1 min ago": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 min ago"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "vor 1 Min."
+          }
+        }
+      }
+    },
+    "Earlier event": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier event"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Früheres Ereignis"
+          }
+        }
+      }
+    },
+    "Board → Items → Plan → Formation → Collapse": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Board → Items → Plan → Formation → Collapse"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team → Items → Plan → Formation → Zuklappen"
+          }
+        }
+      }
+    },
+    "Example formation · select two cells to swap": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Example formation · select two cells to swap"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beispielaufstellung · Zwei Felder zum Tauschen wählen"
+          }
+        }
+      }
+    },
+    "Formation · front to back": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formation · front to back"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufstellung · von vorn nach hinten"
+          }
+        }
+      }
+    },
+    "No saved comp": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No saved comp"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Team gewählt"
+          }
+        }
+      }
+    },
+    "Save control for divers": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save control for divers"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontrolle für Angreifer aufheben"
+          }
+        }
+      }
+    },
+    "Find OP.GG item holders": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find OP.GG item holders"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itemträger bei OP.GG suchen"
+          }
+        }
+      }
+    },
+    "⌥⌘R · HUD   ⌥⌘U · On/off   ⌥⌘T · Tab   ⌥⌘P · Shop": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌥⌘R · HUD   ⌥⌘U · On/off   ⌥⌘T · Tab   ⌥⌘P · Shop"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "⌥⌘R · HUD   ⌥⌘U · An/aus   ⌥⌘T · Tab   ⌥⌘P · Shop"
           }
         }
       }

@@ -63,7 +63,6 @@ public struct Settings: Codable, Sendable, Equatable {
         let defaults = Settings()
         overlayEnabled = defaults.overlayEnabled
         shortcutKeys = [:]
-        artEnabled = defaults.artEnabled
         showGear = defaults.showGear
         layoutProfile = defaults.layoutProfile
         splitMoments = defaults.splitMoments

@@ -69,6 +69,7 @@ final class OverlayState {
     var full = false
     var pinned: Set<OverlayModule> = []
     var temporaryPin: OverlayModule?
+    @ObservationIgnored var freeBounds = [OverlayModule: CGRect]()
     @ObservationIgnored var bounds = [OverlayModule: CGRect]()
     @ObservationIgnored var buffBounds = [Crest: CGRect]()
     var alerts: [OverlayAlert: AlertTimer] = [:]

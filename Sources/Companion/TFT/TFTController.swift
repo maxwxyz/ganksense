@@ -7,6 +7,7 @@ import SwiftUI
 final class TFTReference {
     let book: TFTBook
     var locked = false
+    var preferencesLoaded = false
     var standalone = TFTState()
     var standaloneVerified = false
     @ObservationIgnored private var lastRefresh = Date.distantPast
@@ -15,7 +16,7 @@ final class TFTReference {
     @ObservationIgnored private var requestedPatch = ""
     // Run after settings load or when opening TFT. Network opt-outs are independent.
     func prepare(_ model:AppModel, force:Bool = false) {
-        guard !model.isDemo, !locked else { return }
+        guard preferencesLoaded, !model.isDemo, !locked else { return }
         let s = model.coordinator.settings
         let patch = model.coordinator.itemCatalog?.version ?? ""
         let changed = !patch.isEmpty && patch != requestedPatch
@@ -186,6 +187,8 @@ final class TFTController {
         active = true
         maintenance = Task { [weak self] in
             await self?.model.coordinator.waitForSettings()
+            guard !Task.isCancelled else { return }
+            self?.model.tftReference.preferencesLoaded = true
             while !Task.isCancelled {
                 guard let self, self.active else { return }
                 await self.readStandalone()
@@ -196,7 +199,7 @@ final class TFTController {
             }
         }
         model.previewTFTPin = { [weak self] in self?.showSample() }
-        let host = NSHostingView(rootView: TFTPinCard(reference: model.tftReference).environment(\.locale,model.uiLocale))
+        let host = NSHostingView(rootView: TFTGamePin(model:model))
         host.sizingOptions = []
         host.safeAreaRegions = []
         // Keep the host out of the window's content-size constraint feedback loop.
@@ -290,7 +293,8 @@ final class TFTController {
                 let code = self.model.coordinator.settings.shortcutKeys["TFT page"] ?? 17
                 let mods = CGEventSource.flagsState(.combinedSessionState)
                 let down = mods.intersection([.maskCommand,.maskAlternate,.maskControl,.maskShift]) == self.model.coordinator.settings.modifier(for:"TFT page").flags
-                    && CGEventSource.keyState(.combinedSessionState,key:CGKeyCode(code))
+                    && (CGEventSource.keyState(.combinedSessionState,key:CGKeyCode(code))
+                        || CGEventSource.keyState(.hidSystemState,key:CGKeyCode(code)))
                 if down && !previous {
                     let book = self.model.tftReference.book
                     book.page = (book.page + 1) % 5
@@ -306,6 +310,7 @@ final class TFTController {
         withObservationTracking {
             _ = model.coordinator.tft
             _ = model.tftReference.standalone
+            _ = model.tftReference.preferencesLoaded
             _ = model.tftReference.standaloneVerified
             _ = model.tftReference.refreshing
             _ = model.coordinator.settings.autoTFT
@@ -337,11 +342,11 @@ final class TFTController {
         if !model.coordinator.settings.artEnabled, reference.artwork.attempted || reference.artwork.loading { reference.artwork.clear() }
         reference.book.observe(state,catalog:reference.catalog)
         let lobby = state.phase == .lobby
-        if lobby && !lastLobby && !model.isDemo && model.coordinator.settings.autoTFT {
+        if lobby && !lastLobby && !model.isDemo && reference.preferencesLoaded && model.coordinator.settings.autoTFT {
             reference.prepare(model)
             if model.coordinator.settings.companionDisplay.isEmpty && window?.isVisible != true { show(activate:false) }
         }
-        lastLobby = lobby
+        lastLobby = lobby && reference.preferencesLoaded
         if !reference.refreshing, !locked, reference.refreshed != nil, !model.isDemo {
             reference.prepare(model)
         }
@@ -429,6 +434,13 @@ private final class TFTPinPanel: GamePanel {
     override var canBecomeMain: Bool { false }
 }
 
+private struct TFTGamePin: View {
+    let model: AppModel
+    var body: some View {
+        TFTPinCard(reference:model.tftReference).environment(\.locale,model.uiLocale)
+    }
+}
+
 private struct TFTPinCard: View {
     let reference: TFTReference
 
@@ -493,7 +505,10 @@ struct TFTWorkspace: View {
             if let deck = reference.book.selected {
                 let key = model.coordinator.settings.shortcutKeys["TFT page"] ?? 17
                 let name = HUDKeys.keys.first { $0.code == key }?.name ?? "?"
-                Text(deck.name + " · " + model.coordinator.settings.modifier(for:"TFT page").rawValue + name + " cycles Board, Items, Plan, Formation and collapse · Settings → Overlay")
+                HStack {
+                    Text(verbatim:deck.name + " · " + model.coordinator.settings.modifier(for:"TFT page").rawValue + name)
+                    Text("Board → Items → Plan → Formation → Collapse")
+                }
                     .font(.callout)
             } else if reference.hasPin { Text(reference.pin).lineLimit(2) }
             TabView {

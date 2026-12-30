@@ -70,3 +70,18 @@ import Testing
         spells:Data(#"{"data":{"SummonerHeal":{"name":"Heal","image":{"full":"SummonerHeal.png"}}}}"#.utf8),version:"16.24.1")
     #expect(icons.spellURL(name:"SummonerHeal")?.lastPathComponent == "SummonerHeal.png")
 }
+
+@Test func positionsUseTheGameWindowOnAnExternalMonitor() {
+    let area = CGRect(x:-1600,y:120,width:1440,height:900)
+    #expect(HUDPlacement.localMouse(CGPoint(x:-1540,y:980),in:area) == CGPoint(x:60,y:40))
+    #expect(HUDPlacement.localMouse(CGPoint(x:240,y:980),in:area) == nil)
+}
+
+@Test func resettingHUDHonorsDownloadOptOut() {
+    var s = Settings()
+    s.artEnabled = false
+    s.autoTFT = false
+    s.useOPGG = false
+    s.resetOverlay()
+    #expect(!s.artEnabled && !s.autoTFT && !s.useOPGG)
+}

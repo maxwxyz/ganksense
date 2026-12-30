@@ -74,7 +74,7 @@ final class OverlayController {
         }
         tab.quickOpen = { [weak self] in self?.quickHUD.isOpen == true || self?.model.editingHUD == true }
         tab.onUnavailable = { [weak self] keys in
-            if !keys.isEmpty { self?.model.unregisteredKeys = keys }
+            if self?.model.unregisteredKeys != keys { self?.model.unregisteredKeys = keys }
         }
         tab.onMark = { [weak self] crest, action in
             self?.coordinator.markBuff(crest,action)
@@ -358,11 +358,12 @@ final class OverlayController {
         guard shown, state.active, preview == .off, !frozen, tabHeld, state.moment == .tab,
               coordinator.settings.clickToPin, tab.gameFrontmost else { return }
         let mouse = NSEvent.mouseLocation
-        for (window, cards) in [(panel, state.rails.main.cards), (otherPanel, state.rails.opposite.cards)]
-        where window.isVisible && window.isOnActiveSpace && window.frame.contains(mouse) {
-            let point = CGPoint(x: mouse.x - window.frame.minX, y: window.frame.maxY - mouse.y)
-            let hit = cards.first { state.bounds[$0]?.contains(point) == true }
-            guard let card = hit else { return }
+        var surfaces: [(NSWindow,[OverlayModule])] = [(panel,state.rails.main.cards),(otherPanel,state.rails.opposite.cards)]
+        if let custom = controls.hitSurface { surfaces.append(custom) }
+        for (window, cards) in surfaces where window.isVisible && window.isOnActiveSpace {
+            guard let point = HUDPlacement.localMouse(mouse,in:window.frame) else { continue }
+            let bounds = window === panel || window === otherPanel ? state.bounds : state.freeBounds
+            guard let card = cards.first(where: { bounds[$0]?.contains(point) == true }) else { continue }
             if card == .timers, state.moment == .tab, state.content.pickupDuration != nil,
                let crest = Crest.allCases.first(where: { state.buffBounds[$0]?.contains(point) == true }) {
                 let dropped = state.content.timers.contains { $0.pickup && $0.label.hasPrefix(crest.rawValue) }
@@ -550,7 +551,7 @@ final class OverlayController {
             }
             model.overlayDiagnostics.record(.game, OverlayDiagnostics.game(
                 moment: state.moment, preset: state.preset, cards: cards, active: state.active,
-                onScreen: !visible.isEmpty, preview: preview != .off, tabEnabled: coordinator.settings.showWhileHoldingTab) + suffix)
+                onScreen: !visible.isEmpty || controls.hasVisibleCards, preview: preview != .off, tabEnabled: coordinator.settings.showWhileHoldingTab) + suffix)
         }
         let game = coordinator.snapshot
         let moment = preview != .off ? previewMoment : OverlayMoment.resolve(
@@ -697,6 +698,10 @@ final class OverlayController {
                 .init(role: .top, diff: -420, isMe: false), .init(role: .jungle, diff: 610, isMe: false),
                 .init(role: .mid, diff: 350, isMe: true), .init(role: .adc, diff: 80, isMe: false),
                 .init(role: .support, diff: 620, isMe: false)]))
+        content.language = coordinator.uiLanguage
+        if !previewARAM && coordinator.settings.coachEnabled {
+            content.report = RoleAnalysis(p.snapshot,lead:content.goldLead,language:coordinator.uiLanguage)?.summary
+        }
         content.insights = MatchInsights(p.snapshot, previewDeath: previewMoment == .dead)
         content.spells = p.spells
         if !previewARAM {
@@ -830,7 +835,7 @@ extension OverlayController {
                     }
                 }
                 try capture.write("quick") {
-                    InGameSettings(model:model,action:{ _ in }).frame(width:342,height:530)
+                    InGameSettings(model:model,action:{ _ in }).frame(width:342,height:426)
                         .background(LeagueTheme.navyDeep).padding(18)
                         .frame(maxWidth:.infinity,alignment:.trailing)
                 }
