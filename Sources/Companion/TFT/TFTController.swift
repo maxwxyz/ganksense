@@ -154,6 +154,7 @@ final class TFTController {
     private let model: AppModel
     private let panel = TFTPinPanel()
     private let tools = TFTTools()
+    private let guides = GuideSurface()
     private var window: NSWindow?
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var active = false
@@ -274,6 +275,7 @@ final class TFTController {
         stopPaging()
         active = false
         tools.hide()
+        guides.hide()
         model.previewTFTPin = nil
         endSample()
         model.tftReference.stop()
@@ -374,13 +376,15 @@ final class TFTController {
             endSample()
         }
         let gear = model.coordinator.settings.desk.tftGear
+        let extra = model.coordinator.settings.desk.routes.keys.contains { $0.hasPrefix("tft/game/") }
         guard active, let app = NSWorkspace.shared.frontmostApplication, !app.isTerminated,
-              state.showReference(frontmostID:app.bundleIdentifier,enabled:reference.enabled || gear,
-                                  hasPin:reference.hasPin || gear) ||
+              state.showReference(frontmostID:app.bundleIdentifier,enabled:reference.enabled || gear || extra,
+                                  hasPin:reference.hasPin || gear || extra) ||
               (gear && app.bundleIdentifier?.lowercased() == "com.riotgames.league.teamfighttactics" &&
                 !reference.standaloneVerified && !model.coordinator.tft.active)
         else {
             tools.hide()
+            guides.hide()
             stopPaging()
             positionTask?.cancel()
             positionTask = nil
@@ -405,10 +409,12 @@ final class TFTController {
                                                     processID: app.processIdentifier, requireWindow: true) else {
             panel.orderOut(nil)
             tools.hide()
+            guides.hide()
             model.overlayDiagnostics.record(.tft, "Hidden · TFT window unavailable")
             return
         }
         let area = GameScreen.area(of:display).visible
+        if state.phase == .inProgress && extra { guides.show(model,tft:true,in:area) } else { guides.hide() }
         if gear { tools.place(model,in:area) } else { tools.hide() }
         guard reference.enabled && reference.hasPin && state.phase == .inProgress else {
             panel.orderOut(nil)
@@ -563,6 +569,9 @@ struct TFTWorkspace: View {
                 TFTCatalogView(reference:reference).tabItem { Text("Set data") }
                 TFTResultsView(book:reference.book,catalog:reference.catalog).tabItem { Text("Results") }
                 TFTPlannerView(reference:reference).tabItem { Text("Practice") }
+                ScrollView {
+                    GuideChoices(model:model,tft:true).padding().frame(maxWidth:480)
+                }.tabItem { Text("HUD") }
             }
             .environment(\.tftArtwork, reference.artwork)
         }

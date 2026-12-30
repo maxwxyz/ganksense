@@ -7,20 +7,34 @@ import CompanionCore
         override var canBecomeKey: Bool { true }
         override var canBecomeMain: Bool { false }
     }
+    private var configured = false
     private var window:ToolWindow?
     func hide() { window?.orderOut(nil) }
     func raise() { window?.orderFrontRegardless() }
     func place(_ model:AppModel,in area:CGRect) {
         let w = window ?? ToolWindow(contentRect:.zero,styleMask:[.nonactivatingPanel,.borderless],backing:.buffered,defer:true)
-        if window == nil {
-            w.configureGamePanel(interactive:true)
+        let open = model.tftReference.toolsOpen
+        if window == nil { w.configureGamePanel(interactive:true); window = w }
+        if open && w.contentView is GearHandle || open && !configured {
             let host = FirstClickHost(rootView:TFTMenu(model:model))
             host.sizingOptions = []
             host.safeAreaRegions = []
             w.contentView = host
-            window = w
+        } else if !open && !(w.contentView is GearHandle) {
+            let handle = GearHandle()
+            handle.pressed = { [weak model] in model?.tftReference.toolsOpen = true }
+            handle.moved = { [weak model,weak handle] point in
+                guard let model, let handle else { return }
+                var settings = model.coordinator.settings
+                var placement = HUDPlacement(x:0,y:0)
+                placement.move(to:point,area:handle.area,size:handle.bounds.size)
+                settings.desk.positions["TFT gear"] = placement
+                model.coordinator.updateSettings(settings)
+            }
+            w.contentView = handle
         }
-        let open = model.tftReference.toolsOpen
+        configured = true
+        (w.contentView as? GearHandle)?.area = area
         let size = open ? CGSize(width:min(740,area.width),height:min(770,area.height)) : CGSize(width:42,height:42)
         let anchor = model.coordinator.settings.desk.positions["TFT gear"] ?? HUDPlacement(x:0.97,y:0.95)
         let frame = CGRect(origin:anchor.origin(in:area,size:size),size:size)

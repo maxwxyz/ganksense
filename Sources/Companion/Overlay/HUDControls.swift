@@ -53,7 +53,7 @@ final class FirstClickHost<Content:View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event:NSEvent?) -> Bool { true }
 }
 
-private final class GearHandle:NSView {
+final class GearHandle:NSView {
     var pressed:(()->Void)?
     var moved:((CGPoint)->Void)?
     var area = CGRect.zero

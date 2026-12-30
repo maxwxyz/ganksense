@@ -585,6 +585,10 @@ private struct OverlaySettings: View {
             duration("Camp respawn", \.campSeconds, maximum: 600)
         }
         SettingsSection(header: "Display") {
+            DisclosureGroup(model.coordinator.uiLanguage == "de" ? "Hinweise und Fokus" : "Guides and focus") {
+                GuideChoices(model:model)
+            }
+            DisclosureGroup("TFT") { GuideChoices(model:model,tft:true) }
             MapSettings(model:model)
             SettingRow(title: "Minimap on left") { SettingSwitch(isOn: model.setting(\.minimapLeft)) }
             SettingRow(title: "League HUD scale") {

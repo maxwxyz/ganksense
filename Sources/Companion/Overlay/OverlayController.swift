@@ -114,6 +114,7 @@ final class OverlayController {
             time: game?.gameData?.gameTime ?? 0, starting: coordinator.settings.isPinned(.nextBuy) &&
             coordinator.suggestion?.reasons.contains("starting item") == true, shop:tab.shopOpen)
     }
+    private let guides = GuideSurface()
     private let maps = MapPanels()
     private var leagueRead:Task<Void,Never>?
     private var mapFrame:CGRect?
@@ -838,6 +839,12 @@ final class OverlayController {
         let glass = preview == .off && testMoment == nil && mapFrame != nil && tab.gameFrontmost &&
             !model.editingHUD && !quickHUD.isOpen && coordinator.settings.overlayEnabled
         maps.refresh(model,area:glass || drawMap || maps.busy ? targetArea() : nil,show:drawMap,sample:testMoment != nil)
+        let d = coordinator.settings.desk
+        set(\.focus, d.focus.contains(d.profile) && preview == .off && testMoment == nil ? (d.focusCards[d.profile] ?? []) : nil)
+        if preview == .off && testMoment == nil && tab.gameFrontmost && coordinator.settings.overlayEnabled,
+           !d.routes.isEmpty, let area = targetArea(), !model.editingHUD {
+            guides.show(model,tft:false,in:area.visible)
+        } else { guides.hide() }
         let shop = preview == .off && tab.shopOpen
         let raise = OverlayVisibility.raisePanels(active: state.active, from: state.moment, to: moment,
                                                   shopChanged: shop != previousShop)
@@ -926,6 +933,7 @@ final class OverlayController {
     }
 
     private func hide() {
+        guides.hide()
         maps.close()
         guard shown else { return }
         shown = false

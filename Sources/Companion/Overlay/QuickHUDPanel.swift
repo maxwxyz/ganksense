@@ -148,6 +148,9 @@ struct InGameSettings: View {
             } else if section == 1 {
                 MarkerPad(model:model)
             } else if section == 2 {
+                DisclosureGroup(model.coordinator.uiLanguage == "de" ? "Hinweise und Fokus" : "Guides and focus") {
+                    GuideChoices(model:model)
+                }
                 InGameCardChoices(model: model)
                 Button("Edit layout") { model.editingHUD = true }
             } else {

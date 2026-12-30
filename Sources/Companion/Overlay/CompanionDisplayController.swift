@@ -273,12 +273,17 @@ private struct CompanionBoard: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             Divider()
-            if model.tftSession.active {
-                TFTWorkspace(model: model)
-            } else if page != .details {
-                overview
-            } else {
-                league
+            HStack(spacing:4) {
+                if model.tftSession.active {
+                    TFTWorkspace(model:model)
+                } else if page != .details { overview }
+                else { league }
+                let rows = model.guideRows(model.tftSession.active,second:true)
+                if !rows.isEmpty {
+                    ScrollView {
+                        LazyVStack { ForEach(rows) { row in GuideTile(row:row) } }
+                    }.frame(width:244)
+                }
             }
         }
         .background(LeagueTheme.navyDeep)

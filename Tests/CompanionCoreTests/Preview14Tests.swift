@@ -34,3 +34,31 @@ import Foundation
     #expect(!s.desk.visible("adc","defense","shop",second:false))
     #expect(s.desk.visible("support","defense","dead",second:true))
 }
+
+@Test func livePurchasesNeedContinuousObservations() {
+    var tracker = PurchaseChanges()
+    tracker.observe(["A":[1,2]],at:5)
+    tracker.observe(["A":[2,1]],at:6)
+    #expect(tracker.fresh.isEmpty)
+    tracker.observe(["A":[2,1,1]],at:7)
+    #expect(tracker.fresh["A"] == [1])
+    tracker.observe(["A":[3]],at:8)
+    #expect(tracker.fresh.isEmpty)
+    tracker.observe(["A":[3,4]],at:21)
+    #expect(tracker.fresh.isEmpty)
+    tracker.observe([:],at:22)
+    tracker.observe(["A":[3,4,5]],at:23)
+    #expect(tracker.fresh.isEmpty)
+}
+@Test func durabilityAndReserveScenariosUseSeparateAssumptions() {
+    #expect(GuideMath.health(1000,100) == 2000)
+    #expect(GuideMath.health(1000,0) == 1000)
+    #expect(GuideMath.health(1000,-100) == 667)
+    #expect(GuideMath.health(1000,.nan) == nil)
+    var board = TFTTable()
+    board.gold = 49
+    #expect(board.project(spending:10,income:5,rounds:2) == [47,56])
+    #expect(board.project(spending:50,income:5,rounds:2).isEmpty)
+    #expect(board.probability(copies:2,rate:100,budget:2,pool:10,available:1) == 0)
+}
+

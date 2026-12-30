@@ -153,9 +153,10 @@ final class OverlayState {
         moment.pins(lane: pinned, temporary: temporaryPin)
     }
 
+    var focus:Set<String>?
     var visibleCards: [OverlayModule] {
         return moment.cards(preset: preset, ordered: order, pins: momentPins, available: availableCards,
-                            custom: choices, alert: content.spike != nil && moment == .alive)
+                            custom: choices, alert: content.spike != nil && moment == .alive).filter { focus?.contains($0.rawValue) != false }
     }
 
 }

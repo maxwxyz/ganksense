@@ -167,3 +167,33 @@ extension TFTCatalog.Unit {
         return ["tank","fighter","bruiser","front"].contains { label.contains($0) }
     }
 }
+
+extension TFTTable {
+    /// Set 19 standard examples only. Interest on the balance before each income,
+    /// ignoring streaks, rewards and changes to caps. Income is a manual input.
+    package func project(spending:Int,income:Int,rounds:Int) -> [Int] {
+        guard (0...999).contains(gold),(0...gold).contains(spending),
+              (0...999).contains(income),(1...20).contains(rounds) else { return [] }
+        var balance = gold-spending
+        return (0..<rounds).map { _ in
+            balance += income + min(5,balance/10)
+            return balance
+        }
+    }
+
+    /// Binomial approximation. Do not present an exact pool simulation.
+    package func probability(copies:Int,rate:Int,budget:Int,pool:Int,available:Int) -> Double? {
+        guard (1...9).contains(copies),
+              optimizedOdds(rate:rate,budget:budget,pool:pool,available:available) != nil else { return nil }
+        guard available >= copies else { return 0 }
+        let p = Double(rate)/100 * Double(available)/Double(pool)
+        var v = Array(repeating:0.0,count:copies)
+        v[0] = 1
+        for _ in 0..<(budget/2*5) {
+            for i in v.indices.reversed() {
+                v[i] = v[i]*(1-p) + (i == 0 ? 0 : v[i-1]*p)
+            }
+        }
+        return max(0,min(1,1-v.reduce(0,+)))
+    }
+}
