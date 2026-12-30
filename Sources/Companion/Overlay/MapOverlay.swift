@@ -53,9 +53,8 @@ struct MapBoard: View {
                             .padding(2).background(note.kind == .danger ? Color.red : Color.black.opacity(0.88))
                     }.position(x:note.point.x*158,y:note.point.y*158)
                 }
-                MapInput { point, remove in
-                    guard !sample else { return }
-                    c.placeMap(selected,point:point,remove:remove)
+                if !sample {
+                    MapInput { point, remove in c.placeMap(selected,point:point,remove:remove) }
                 }
             }.frame(width:158,height:158)
             if sample { Text("Test HUD · 5 s") }
@@ -116,7 +115,10 @@ private struct MapInput: NSViewRepresentable {
         guard r.contains(target) else { board.orderOut(nil); return }
         if sampleMode != sample {
             sampleMode = sample
-            board.contentView = FirstClickHost(rootView:MapBoard(model:model,sample:sample))
+            let host = FirstClickHost(rootView:MapBoard(model:model,sample:sample))
+            host.sizingOptions = []
+            host.safeAreaRegions = []
+            board.contentView = host
         }
         if board.frame != target { board.setFrame(target,display:true) }
         board.orderFrontRegardless()

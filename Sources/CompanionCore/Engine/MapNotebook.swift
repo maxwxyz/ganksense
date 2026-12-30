@@ -45,7 +45,7 @@ package struct MapBook: Equatable, Sendable {
     package init() {}
     package mutating func place(_ kind:Kind, point:CGPoint, now:Double) {
         guard (0...1).contains(point.x), (0...1).contains(point.y), (0...86400).contains(now) else { return }
-        if kind == .clear { remove(near:point); return }
+        if kind == .clear { remove(near:point, kind:.ward); return }
         notes.removeAll { $0.kind == kind && (kind == .jungle || hypot($0.point.x-point.x,$0.point.y-point.y) < 0.045) }
         notes.append(Note(kind:kind, point:point,time:now))
         if notes.count > 16 { notes.removeFirst() }

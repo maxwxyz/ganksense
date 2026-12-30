@@ -15,7 +15,7 @@ package struct ShopBudget {
             if let i = rest.firstIndex(of:item) { rest.remove(at:i) }
         }
         gap = rest.map(\.cost).filter { $0 > left }.min().map { $0 - left }
-        if let ward, ward.cost > 0, ward.cost <= wallet {
+        if !parts.isEmpty, let ward, ward.cost > 0, ward.cost <= wallet {
             alternative = ShoppingPlan.affordable(parts,gold:wallet-ward.cost) + [ward]
         } else {
             var other = [ItemRef]()
@@ -47,7 +47,8 @@ extension Coordinator {
         }
         let basket = ShopBudget(parts,gold:gold,ward:reserve)
         var lines = [String]()
-        if !basket.alternative.isEmpty {
+        let occupied = player?.items.filter { (0..<6).contains($0.slot) }.count ?? 6
+        if !basket.alternative.isEmpty, reserve == nil || basket.alternative.count + occupied <= 6 {
             let names = basket.alternative.map { displayItem($0) }.joined(separator:" + ")
             let price = basket.alternative.reduce(0) { $0 + $1.cost }
             lines.append((uiLanguage == "de" ? "Oder " : "Or ") + names + " · \(price)g")

@@ -25,6 +25,7 @@ package struct ScoutRecent: Equatable, Sendable {
     }
     package var strip: String { results.prefix(10).map { $0 ? "W" : "L" }.joined() }
     package func summary(limit:Int) -> String {
+        guard limit > 0 else { return "—" }
         let series = results.prefix(limit)
         let percentage = Int((Double(series.filter { $0 }.count) * 100 / Double(series.count)).rounded())
         return "\(series.count) · \(percentage)%"
@@ -73,7 +74,8 @@ extension ScoutBoard {
                 if let role = row.position.flatMap(Role.init(lcuPosition:)),
                    let other = live.position.flatMap(Role.init(livePosition:)), role != other { continue }
                 let parts = live.riotId?.split(separator:"#",maxSplits:1).map(String.init) ?? []
-                guard let name = live.riotIdGameName ?? parts.first, !name.isEmpty else { continue }
+                let visible = [live.riotIdGameName,parts.first,live.summonerName].compactMap { $0?.trimmingCharacters(in:.whitespacesAndNewlines) }
+                guard let name = visible.first(where: { !$0.isEmpty }) else { continue }
                 result.teams[t].players[i].gameName = name
                 result.teams[t].players[i].tagLine = live.riotIdTagLine ?? (parts.count == 2 ? parts[1] : "")
             }

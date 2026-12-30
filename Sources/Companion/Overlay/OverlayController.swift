@@ -139,7 +139,10 @@ final class OverlayController {
         guard let area else { mapFrame = nil; maps.close(); return }
         let prefs = model.leaguePreferences
         let settings = coordinator.settings
-        let profile = "\(area.display ?? 0)_\(Int(area.frame.width))_\(Int(area.frame.height))_\(rift ? "SR" : "ARAM")_"
+        let display = area.display ?? 0
+        let serial = CGDisplaySerialNumber(display)
+        let monitor = serial == 0 ? String(display) : "\(CGDisplayVendorNumber(display))-\(CGDisplayModelNumber(display))-\(serial)"
+        let profile = "\(monitor)_\(Int(area.frame.width))_\(Int(area.frame.height))_\(rift ? "SR" : "ARAM")_"
             + (prefs?.signature ?? "manual_\(settings.minimapLeft)_\(settings.leagueHUDSize)")
         if profile != model.calibrationID {
             model.calibrationID = profile
@@ -1085,6 +1088,12 @@ extension OverlayController {
         settings.select(.nextBuy, for: .alive, enabled: false)
         try check(.alive, [.jungler, .vision])
         try check(.shop, [.shopping, .nextBuy])
+        hud.moment = .dead
+        guard hud.visibleCards.contains(.shopping), hud.visibleCards.contains(.insights),
+              !hud.visibleCards.contains(.vision) else { throw CocoaError(.fileReadCorruptFile) }
+        hud.moment = .tab
+        guard !hud.visibleCards.contains(.shopping) else { throw CocoaError(.fileReadCorruptFile) }
+        try check(.shop, [.shopping, .nextBuy])
         try check(.alive, [.jungler, .vision])
         settings.select(.nextBuy, for: .alive, enabled: true)
         try check(.alive, [.nextBuy, .jungler, .vision])
@@ -1138,6 +1147,9 @@ extension OverlayController {
                     }
                     try capture.write(moment == .alive ? "lane" : moment.rawValue) {
                         ZStack {
+                            if moment == .tab {
+                                MapBoard(model:model,sample:true).position(x:123,y:size.height-119)
+                            }
                             ForEach([false,true], id:\.self) { opposite in
                                 let frame = (opposite ? hud.rails.opposite : hud.rails.main).frame
                                 if !frame.isEmpty {

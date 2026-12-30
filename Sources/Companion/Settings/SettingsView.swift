@@ -936,14 +936,14 @@ struct HUDKeysEditor: View {
                     }.labelsHidden().frame(width:86)
                 }
             }
-            let codes = HUDKeys.all.map { HUDKeys.label($0,settings) } + [settings.hudMenuShortcut.label]
+            let codes = HUDKeys.all.map { HUDKeys.label($0,settings,resolved:model.resolvedHUDKeys) } + [settings.hudMenuShortcut.label]
             if Set(codes).count < codes.count {
                 Text("Some shortcuts overlap. Assign a different key to each action.").foregroundStyle(.orange)
             }
             if !model.unregisteredKeys.isEmpty {
                 GameLabel("Unavailable · " + model.unregisteredKeys.joined(separator:", ")).foregroundStyle(.orange)
             }
-            ShortcutTest(settings:settings)
+            ShortcutTest(settings:settings,resolved:model.resolvedHUDKeys)
             if !model.lastControl.isEmpty { GameLabel("Last action · " + model.lastControl).font(.caption) }
         }.padding(.vertical,8)
     }
@@ -952,9 +952,11 @@ struct HUDKeysEditor: View {
 /// A focused local test surface. Never retain characters or send a command to League.
 private struct ShortcutTest: NSViewRepresentable {
     let settings:AppSettings
+    let resolved:[String:Int]
     func makeNSView(context:Context) -> Field { Field(labelWithString:"") }
     func updateNSView(_ view:Field,context:Context) {
         view.settings = settings
+        view.settings.shortcutKeys = resolved
         if view.stringValue.isEmpty { view.stringValue = "Click to test a shortcut" }
         view.textColor = .controlAccentColor
     }

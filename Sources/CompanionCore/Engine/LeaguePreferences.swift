@@ -47,7 +47,7 @@ package struct LeaguePreferences: Sendable, Equatable {
             values[$0].flatMap(Double.init).flatMap { $0.isFinite ? String($0) : nil } ?? "-"
         }.joined(separator:"_")
         for (binding,event) in ["Scoreboard":"evtHoldShowScoreBoard","Toggle":"evtShowScoreBoard","Shop":"evtOpenShop",
-            "Ward":"evtPlayerPingAreaIsWarded","Missing":"evtPlayerPingMIA","Danger":"evtPlayerPingRadialDanger",
+            "Ward":"evtPlayerPingAreaIsWarded","Missing":"evtPlayerPingMIA","Danger":"evtPlayerPingDanger",
             "Vision":"evtPlayerPingVisionNeeded","Clear":"evtPlayerPingVisionCleared"] {
             guard let raw = values[event.lowercased()] else { continue }
             // Only direct, unmodified bindings. A chord or a radial menu is ambiguous.

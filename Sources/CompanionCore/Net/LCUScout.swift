@@ -16,7 +16,7 @@ extension LCUClient {
 
     public func scoutRank(puuid: String) async -> ScoutRank? {
         let safe = puuid.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
-        guard !safe.isEmpty, let (data, status) = try? await get("/lol-ranked/v1/ranked-stats/\(safe)"),
+        guard !safe.isEmpty, safe == puuid, let (data, status) = try? await get("/lol-ranked/v1/ranked-stats/\(safe)"),
               (200..<300).contains(status) else { return nil }
         return Self.decodeSoloRank(data)
     }
@@ -24,7 +24,7 @@ extension LCUClient {
     /// the last 20 games of any player, from the client's own match history (no riot api key).
     public func scoutHistory(puuid: String) async -> [MatchSummary]? {
         let safe = puuid.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
-        guard !safe.isEmpty,
+        guard !safe.isEmpty, safe == puuid,
               let (data, status) = try? await get("/lol-match-history/v1/products/lol/\(safe)/matches?begIndex=0&endIndex=19"),
               (200..<300).contains(status) else { return nil }
         return Self.scoutSamples(data, puuid: safe)
@@ -39,6 +39,7 @@ extension LCUClient {
             guard let id = m["gameId"] as? Int, id > 0, let queue = m["queueId"] as? Int,
                   let start = m["gameCreation"] as? Double, let seconds = m["gameDuration"] as? Int,
                   let player = currentPlayer(m, puuid:puuid, summonerID:nil),
+                  (player["puuid"] as? String).map({ $0.isEmpty || $0 == puuid }) ?? true,
                   let stats = player["stats"] as? Object, let won = stats["win"] as? Bool,
                   let champion = player["championId"] as? Int, seen.insert(id).inserted else { continue }
             var value = MatchSummary(gameId:id, start:Date(timeIntervalSince1970:start/1000),
@@ -117,7 +118,7 @@ extension LCUClient {
                     .first { !$0.isEmpty } ?? ""
             }
             let members = (list ?? []).compactMap(\.value).filter {
-                ($0.championId ?? 0) > 0 || !firstText($0.puuid, $0.summonerName, $0.gameName, $0.riotIdGameName).isEmpty
+                ($0.championId ?? 0) > 0 || !firstText($0.puuid, $0.summonerName, $0.gameName, $0.riotIdGameName, $0.riotId, $0.displayName).isEmpty
             }
             let built = members.enumerated().map { i, m -> ScoutPlayer in
                 var name = firstText(m.gameName, m.riotIdGameName)

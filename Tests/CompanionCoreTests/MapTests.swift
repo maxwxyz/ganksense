@@ -70,3 +70,41 @@ extension MapTests {
         #expect(Checkpoints.cell(12,[nil,nil,0]) == "12")
     }
 }
+
+extension MapTests {
+    @Test func visionClearedNeverRemovesAJunglerOrMissingMark() {
+        var book = MapBook()
+        let p = CGPoint(x:0.23,y:0.34)
+        book.place(.jungle,point:p,now:100)
+        book.place(.ward,point:p,now:101)
+        book.place(.clear,point:p,now:102)
+        #expect(book.notes.map(\.kind) == [.jungle])
+    }
+    @Test func unsupportedRadialIsNotADirectDangerPing() {
+        let config = LeaguePreferences(input:"evtPlayerPingRadialDanger=[v]\nevtOpenShop=[Ctrl][P]\nevtPlayerPingMIA=[<Unbound>]")
+        #expect(config.keys.isEmpty)
+    }
+    @Test func shopDeathAndTabKeepIndependentLifetimes() {
+        var shop = ShopShortcut()
+        shop.updateDeath(false)
+        shop.show(now:15)
+        func moment(_ shop:ShopShortcut, dead:Bool = false, tab:Bool = false) -> OverlayMoment {
+            .resolve(tab:tab,dead:dead,time:400,starting:false,shop:shop.open)
+        }
+        #expect(moment(shop) == .shop)
+        #expect(moment(shop,tab:true) == .tab)
+        #expect(moment(shop) == .shop)
+        shop.updateDeath(true)
+        #expect(moment(shop,dead:true) == .dead)
+        shop.updateDeath(false)
+        #expect(moment(shop) == .alive)
+        shop.press(.shop,modified:false,timestamp:50)
+        #expect(moment(shop) == .shop)
+        shop.press(.escape,modified:false,timestamp:57)
+        #expect(moment(shop) == .alive)
+    }
+    @Test func oneMatchWithAConflictingExplicitIdentityIsNotAValidSample() {
+        let data = Data(#"{"games":{"games":[{"gameId":2,"gameCreation":1700000000000,"gameDuration":1800,"queueId":420,"participants":[{"participantId":2,"puuid":"someoneElse","championId":50,"stats":{"win":true}}]}]}}"#.utf8)
+        #expect(LCUClient.scoutSamples(data,puuid:"requested").isEmpty)
+    }
+}

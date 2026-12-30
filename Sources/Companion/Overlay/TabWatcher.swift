@@ -180,6 +180,8 @@ final class TabWatcher {
         }
         if watchTab != tab {
             watchTab = tab
+            sticky = false
+            toggleWasDown = true
             filter.reset()
             report(false)
         }
