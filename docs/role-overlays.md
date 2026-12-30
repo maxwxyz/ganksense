@@ -82,12 +82,12 @@ A recent objective event and a manual mark are location evidence. A fight involv
 | Moment | Default content | Limit |
 | --- | --- | --- |
 | Lane | Next purchase and jungle report | All selected cards that fit, plus one short alert |
-| Shop | Budgeted basket and next item with context | 2 |
-| Death | Respawn and wallet, objective, one tip, shopping | 4 |
-| Standard Tab | Team item comparison, damage, timers, item and jungle | 6 |
+| Shop | Budgeted basket and next item with context | Space permitting |
+| Death | Respawn and wallet, objective, one tip, shopping | Space permitting |
+| Standard Tab | Team item comparison, damage, timers, item and jungle | Space permitting |
 | Everything Tab | All available cards | Space permitting |
 
-In **Gear → Cards** select Lane, Shop, Death or Tab and click a row to change that view. Lane choices and temporary scoreboard pins stay out of the other views. Each side fits cards independently at a readable size. The current view shows which cards are waiting for data or space. A goal needs a configured target, some cards need a specific mode, and an event alert only has content during a trigger. Use Display to set opacity or override automatic sizing by switching off the local reader. [Calibrate the minimap](preview13-checklist.md) for precise notes. Increased Contrast takes precedence.
+In **Gear → Cards** select Lane, Shop, Death or Tab and click a row to change that view. Lane choices and temporary scoreboard pins stay out of the other views. Each side fits cards independently at a readable size. Additional columns use free width, with a warning when a card cannot fit. In Guides and focus, choose the role, the screen and one or more triggers for each extra guide. The current view shows which cards are waiting for data or space. A goal needs a configured target, some cards need a specific mode, and an event alert only has content during a trigger. Use Display to set opacity or override automatic sizing by switching off the local reader. [Calibrate the minimap](preview13-checklist.md) for precise notes. Increased Contrast takes precedence.
 
 The [26.1 patch notes](https://www.leagueoflegends.com/en-us/news/game-updates/patch-26-1-notes/) cover the [Swiftplay](https://wiki.leagueoflegends.com/en-us/Swiftplay) changes. Baron first spawns at 20 minutes in Classic and 12 in Swiftplay. In Swiftplay two elemental kills on one team give soul, only two elemental dragons spawn in total, and Elder replaces any remaining dragon at 15 minutes. A zero countdown means the public schedule says the objective is due. Missed events may make this inaccurate. Crest pickups always require your mark. No enemy cooldown is tracked.
 

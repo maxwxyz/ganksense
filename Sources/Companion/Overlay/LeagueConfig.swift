@@ -79,6 +79,9 @@ struct MapSettings: View {
                     if enabled { s.desk.mapLayers.insert(layers[index]) } else { s.desk.mapLayers.remove(layers[index]) }
                     model.coordinator.updateSettings(s)
                 }))
+                if model.coordinator.settings.desk.mapLayers.contains(layers[index]) {
+                    MapMoments(model:model,layer:layers[index],de:de)
+                }
             }
             Toggle(de ? "Nur kalibrierte Karte" : "Calibrated map only",isOn:model.setting(\.desk.manualMapOnly))
             Toggle(de ? "Markierungen im Rückblick speichern" : "Keep marks in local recap",isOn:model.setting(\.desk.remember))
@@ -99,5 +102,30 @@ struct MapSettings: View {
                 }
             }
         }.controlSize(.small)
+    }
+}
+
+private struct MapMoments:View {
+    let model:AppModel
+    let layer:String
+    let de:Bool
+    var body:some View {
+        let c = model.coordinator
+        let d = c.settings.desk
+        let name = "map-"+layer
+        let key = d.key(d.profile,name,second:false)
+        let active = d.routes[key] ?? []
+        DisclosureGroup(active.isEmpty ? (de ? "Immer" : "Always") : active.sorted().joined(separator:" · ")) {
+            LazyVGrid(columns:[GridItem(.adaptive(minimum:92))],alignment:.leading) {
+                ForEach(["alive","start","tab","shop","dead","epic"],id:\.self) { when in
+                    let titles = ["alive":"Lane","start":"Start","tab":"Tab","shop":"Shop","dead":de ? "Tod" : "Death","epic":"≤ 60s"]
+                    Toggle(titles[when] ?? when,isOn:Binding(get:{active.contains(when)},set:{ value in
+                        var s = c.settings
+                        s.desk.set(d.profile,name,when,second:false,enabled:value)
+                        c.updateSettings(s)
+                    })).toggleStyle(.checkbox)
+                }
+            }
+        }.font(.caption).padding(.leading,16)
     }
 }

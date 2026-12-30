@@ -116,6 +116,10 @@ struct InGameSettings: View {
                         Button("Forget position") { model.forgetGoldPosition() }
                     }
                 }
+                if let last = model.lastShop {
+                    Text("✓ " + last.source.rawValue + " · " + last.date.formatted(date:.omitted,time:.standard))
+                        .font(.caption).foregroundStyle(LeagueTheme.teal)
+                }
                 Text("Then click the gold counter at the bottom of League within 8 seconds.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }

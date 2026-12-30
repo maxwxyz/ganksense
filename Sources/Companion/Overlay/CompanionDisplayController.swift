@@ -425,9 +425,6 @@ private struct CompanionBoard: View {
                 } else {
                     Text(c.buildStatus).foregroundStyle(LeagueTheme.gold)
                 }
-                if let jungler = c.jungleIndicator {
-                    HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
-                }
                 if !snapshot.isHowlingAbyss {
                     HStack {
                         ForEach(Crest.allCases, id: \.self) { crest in
@@ -446,7 +443,7 @@ private struct CompanionBoard: View {
                 }
             }.frame(width: 298)
             VStack(alignment: .leading, spacing: 8) {
-                if let guide = c.laneGuide { LaneGuideCard(guide: guide) }
+                if let guide = c.laneGuide { LaneGuideCard(guide: guide,includeNotes:false) }
 
                 if let tip = c.liveTip { CoachingCard(tip: tip) }
             }.frame(width: 312)
@@ -461,9 +458,6 @@ private struct CompanionBoard: View {
             roster("Opponents", players: snapshot.enemies, lookup: lookup)
             VStack(alignment: .leading, spacing: 8) {
                 if let lead = c.goldLead { GoldLeadCard(lead: lead) }
-                if let jungler = c.jungleIndicator {
-                    HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
-                }
                 Group {
                     if let plan = c.teamPlan, !plan.equipment.isEmpty {
                         EquipmentCard(plan: plan)
@@ -677,9 +671,6 @@ private struct CompanionBoard: View {
                 if let threat = c.threat, !snapshot.enemies.isEmpty {
                     DamageMix(adShare: threat.adShare)
                     if threat.heavyCC { Text("Enemy team has heavy crowd control").foregroundStyle(LeagueTheme.gold) }
-                }
-                if let jungler = c.jungleIndicator {
-                    HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
                 }
                 if let spike = c.spikeAlerts.first { SpikeRow(alert: spike) }
                 if !c.augments.isEmpty { AugmentsCard(augments: c.augments) }

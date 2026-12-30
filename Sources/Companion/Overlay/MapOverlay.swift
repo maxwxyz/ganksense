@@ -8,6 +8,7 @@ struct MapBoard: View {
     var sample = false
     @State private var selected = MapBook.Kind.jungle
     @State private var camp = ""
+    @State private var shared = true
     private let camps = ["Red","Blue","Gromp","Wolves","Raptors","Krugs","Crab","Herald","Grubs"]
     private var c: Coordinator { model.coordinator }
     private var now: Double { sample ? 100 : c.snapshot?.gameData?.gameTime ?? 0 }
@@ -40,6 +41,8 @@ struct MapBoard: View {
                         Stepper("\(c.settings.desk.durations[camp] ?? 0)s") {
                             change(5)
                         } onDecrement: { change(-5) }
+                    } else if !camp.isEmpty {
+                        Toggle(c.uiLanguage == "de" ? "Geteilt" : "Shared",isOn:$shared).toggleStyle(.checkbox)
                     } else {
                         Button("★") { c.camp("★",at:nil); model.feedback("★") }
                     }
@@ -78,9 +81,9 @@ struct MapBoard: View {
                         } else if camp.isEmpty {
                             c.placeMap(selected,point:point)
                         } else if let crest = Crest(rawValue:camp) {
-                            c.markBuff(crest,.dropped)
+                            c.markBuff(crest,shared ? .dropped : .camp)
                             let seconds = c.buffReadings.first { $0.label == camp + " camp" }?.seconds ?? c.settings.campSeconds
-                            c.camp(camp,at:point,duration:seconds)
+                            c.camp(shared ? camp : camp+" camp",at:point,duration:seconds)
                             model.feedback(camp)
                         } else if let duration = c.settings.desk.durations[camp], duration > 0 {
                             c.camp(camp,at:point,duration:duration)

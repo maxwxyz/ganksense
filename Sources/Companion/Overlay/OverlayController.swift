@@ -181,6 +181,7 @@ final class OverlayController {
 
     init(model: AppModel) {
         self.model = model
+        model.mirrorHUD.isCompanion = true
     }
 
     func start() {
@@ -484,7 +485,7 @@ final class OverlayController {
             }
             if !liveVisible {
                 hide()
-                resetEdges()
+                if state.active { resetEdges() }
                 if model.mirrorHUD.moment != liveMoment() { model.mirrorHUD.moment = liveMoment() }
                 model.hudMoment = model.mirrorHUD.moment
                 model.overlayDiagnostics.record(.game, "Disabled in Overlay settings")

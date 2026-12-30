@@ -18,7 +18,15 @@ struct RiftLayer: View {
     let model:AppModel
     let size:CGSize
     private var c:Coordinator { model.coordinator }
-    private var layers:Set<String> { c.settings.desk.mapLayers }
+    private var layers:Set<String> {
+        let d = c.settings.desk
+        let upcoming = c.buffReadings.contains { ["Dragon","Elder","Baron"].contains($0.label) && $0.seconds <= 60 }
+        return d.mapLayers.filter { layer in
+            let key = d.key(d.profile,"map-"+layer,second:false)
+            guard let modes = d.routes[key], !modes.isEmpty else { return true }
+            return modes.contains(model.hudMoment.rawValue) || (upcoming && modes.contains("epic"))
+        }
+    }
     private var time:Double { c.snapshot?.gameData?.gameTime ?? 0 }
     private func badge(_ title:String,_ p:CGPoint,_ color:Color,_ dy:CGFloat = 0) -> some View {
         Text(verbatim:title).font(.system(size:11,weight:.bold,design:.rounded)).monospacedDigit()

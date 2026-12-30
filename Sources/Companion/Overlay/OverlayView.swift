@@ -153,6 +153,7 @@ final class OverlayState {
         moment.pins(lane: pinned, temporary: temporaryPin)
     }
 
+    var isCompanion = false
     var focus:Set<String>?
     var visibleCards: [OverlayModule] {
         return moment.cards(preset: preset, ordered: order, pins: momentPins, available: availableCards,
@@ -239,7 +240,7 @@ struct OverlayView: View {
     func row(_ module: Module, _ c: OverlayContent) -> some View {
         switch module {
         case .vision:
-            if let guide = c.guide { LaneGuideCard(guide: guide) }
+            if let guide = c.guide { LaneGuideCard(guide: guide,includeNotes:!state.isCompanion) }
         case .coaching:
             if let tip = c.tip { CoachingCard(tip: tip) }
         case .pace:
