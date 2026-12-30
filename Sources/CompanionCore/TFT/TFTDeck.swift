@@ -183,8 +183,12 @@ package struct TFTDeck: Identifiable, Equatable, Sendable {
 extension OPGGClient {
     /// Cache raw, bounded public deck responses only after validation. Revalidate on every read.
     package static func cachedDecks(_ catalog:TFTCatalog,file:URL?) -> [TFTDeck]? {
-        if let file, let attrs = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
-           let size = attrs.fileSize, size <= 1_000_000, let date = attrs.contentModificationDate,
+        // Foundation on macOS caches URL resource values. A reused URL may still
+        // report yesterday's metadata after a replacement or a cache expiry.
+        if let file, let attrs = try? FileManager.default.attributesOfItem(atPath:file.path),
+           attrs[.type] as? FileAttributeType == .typeRegular,
+           let size = attrs[.size] as? NSNumber, (1...1_000_000).contains(size.int64Value),
+           let date = attrs[.modificationDate] as? Date,
            (0...Self.cacheMaxAge).contains(-date.timeIntervalSinceNow),
            let text = try? String(contentsOf: file, encoding: .utf8),
            let decks = try? TFTDeck.decode(text, catalog: catalog), !decks.isEmpty {
