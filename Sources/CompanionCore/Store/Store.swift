@@ -11,7 +11,7 @@ public enum BannerStyle: String, Codable, CaseIterable, Sendable {
 }
 
 public struct Settings: Codable, Sendable, Equatable {
-    public private(set) var schemaVersion = 3
+    public private(set) var schemaVersion = 4
     package var lastGameLocale: String?
     package var languageMode: UILanguage = .game
     package var clientItems: Bool = true
@@ -39,6 +39,7 @@ public struct Settings: Codable, Sendable, Equatable {
     public var showShopOverlay = true
     package var readLeagueSettings = true
     package var watchMinimapKeys = false
+    package var desk = DeskLayout()
     package var showTabMap = true
     package var goldProfiles = [String:ShopButton]()
     package var mapProfiles = [String:CGRect]()
@@ -198,7 +199,8 @@ public struct Settings: Codable, Sendable, Equatable {
     public var showGoldLead = true
     public var showObjectiveTimers = true
     public var buffShortcuts = false
-    public var pickupSeconds = 240
+    // Shared crest window, SR, Preview 13 player report. Editable estimate.
+    public var pickupSeconds = 60
     public var heldSeconds = 120
     public var campSeconds = 300
     public var setupComplete = true
@@ -272,7 +274,7 @@ public struct Settings: Codable, Sendable, Equatable {
         case tftFavorites, tftSaved, lastGameLocale, languageMode, clientItems, artEnabled, autoTFT, showGear, layoutProfile, splitMoments, hudLayouts, gearPositions, markModifiers, coachEnabled
         case schemaVersion, shortcutKeys, minimapLeft, leagueHUDSize, panelOpacity, cardMoments, skillReminder
         case pinnedCards, laneShortcuts, clickToPin, wardAllRoles
-        case readLeagueSettings, watchMinimapKeys, showTabMap, goldProfiles, mapProfiles
+        case desk, readLeagueSettings, watchMinimapKeys, showTabMap, goldProfiles, mapProfiles
         case gameDisplay, quickHUD, hudMenuShortcut, shopButton, showShopOverlay, overlayPreset, riftOrder, aramOrder, companionDisplay
         case highlightLaneEvents, showObjectiveTimers, buffShortcuts, pickupSeconds, heldSeconds, campSeconds
         case flashSlot
@@ -324,6 +326,7 @@ public struct Settings: Codable, Sendable, Equatable {
         hudMenuShortcut = (try? c.decode(HUDMenuShortcut.self, forKey: .hudMenuShortcut)) ?? d.hudMenuShortcut
         readLeagueSettings = (try? c.decode(Bool.self, forKey:.readLeagueSettings)) ?? true
         watchMinimapKeys = (try? c.decode(Bool.self, forKey:.watchMinimapKeys)) ?? false
+        desk = (try? c.decode(DeskLayout.self,forKey:.desk)) ?? DeskLayout()
         showTabMap = (try? c.decode(Bool.self, forKey:.showTabMap)) ?? true
         goldProfiles = (try? c.decode([String:ShopButton].self, forKey:.goldProfiles)) ?? [:]
         mapProfiles = (try? c.decode([String:CGRect].self, forKey:.mapProfiles)) ?? [:]
@@ -353,8 +356,9 @@ public struct Settings: Codable, Sendable, Equatable {
         showObjectiveTimers = (try? c.decode(Bool.self, forKey: .showObjectiveTimers)) ?? true
         buffShortcuts = (try? c.decode(Bool.self, forKey: .buffShortcuts)) ?? false
         let pickup = (try? c.decode(Int.self, forKey: .pickupSeconds)) ?? d.pickupSeconds
-        // Previously 60s was the shipped default and the picker stopped at 180s.
-        pickupSeconds = !c.contains(.pinnedCards) && pickup == 60 ? 240 : min(300, max(5, pickup))
+        // Schema 3 persisted the old default even for untouched settings.
+        let legacy = ((try? c.decode(Int.self, forKey: .schemaVersion)) ?? 0) < 4
+        pickupSeconds = legacy && pickup == 240 ? d.pickupSeconds : min(300, max(5, pickup))
         heldSeconds = min(300, max(5, (try? c.decode(Int.self, forKey: .heldSeconds)) ?? d.heldSeconds))
         campSeconds = min(600, max(5, (try? c.decode(Int.self, forKey: .campSeconds)) ?? d.campSeconds))
         flashSlot = (try? c.decodeIfPresent(FlashSlot.self, forKey: .flashSlot)) ?? .keep
@@ -394,6 +398,7 @@ public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
     public var queueID: Int?
     public var rank: RankedResult?
     public var tierPace: TierPace?
+    package var observations: [RiftNotes.Entry]?
     public var timeline: ReviewTimeline?
     public var confirmedByClient: Bool?
     public var imported: Bool?
@@ -423,6 +428,7 @@ public struct GameRecord: Codable, Sendable, Identifiable, Equatable {
         result.score = score ?? old.score
         result.queueID = queueID ?? old.queueID
         result.timeline = timeline ?? old.timeline
+        result.observations = observations ?? old.observations
         result.rank = rank ?? old.rank
         result.tierPace = tierPace ?? old.tierPace
         result.confirmedByClient = confirmedByClient ?? old.confirmedByClient

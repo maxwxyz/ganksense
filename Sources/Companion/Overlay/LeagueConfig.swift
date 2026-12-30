@@ -69,6 +69,20 @@ struct MapSettings: View {
                 Toggle("Mark my direct ping keys on the minimap",isOn:model.setting(\.watchMinimapKeys))
             }
             Toggle("Show clickable map on Tab",isOn:model.setting(\.showTabMap))
+            let de = model.coordinator.uiLanguage == "de"
+            let layers = ["marks","boss","camp","pickup","vision"]
+            let titles = de ? ["Markierungen","Drache und Baron","Camp-Timer","Buff abholen","Ward-Beispiel ◇"] :
+                              ["Map marks","Dragon and Baron","Camp timers","Shared pickup","Ward example ◇"]
+            ForEach(layers.indices,id:\.self) { index in
+                Toggle(titles[index],isOn:Binding(get:{model.coordinator.settings.desk.mapLayers.contains(layers[index])},set:{ enabled in
+                    var s = model.coordinator.settings
+                    if enabled { s.desk.mapLayers.insert(layers[index]) } else { s.desk.mapLayers.remove(layers[index]) }
+                    model.coordinator.updateSettings(s)
+                }))
+            }
+            Toggle(de ? "Nur kalibrierte Karte" : "Calibrated map only",isOn:model.setting(\.desk.manualMapOnly))
+            Toggle(de ? "Markierungen im Rückblick speichern" : "Keep marks in local recap",isOn:model.setting(\.desk.remember))
+            Toggle(de ? "Karte im Rückblick" : "Review map",isOn:model.setting(\.desk.reviewMap))
             Text("Local marks only. Check the estimated border before using shortcuts.").font(.caption)
                 .fixedSize(horizontal:false,vertical:true)
             if inGame {

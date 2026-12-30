@@ -100,6 +100,8 @@ public struct OverlayRails: Equatable, Sendable {
         }
     }
 
+    package private(set) var overflow = [OverlayModule:HUDPlacement]()
+    package private(set) var unplaced = Set<OverlayModule>()
     public private(set) var main = Stack()
     public private(set) var opposite = Stack()
 
@@ -181,6 +183,26 @@ public struct OverlayRails: Equatable, Sendable {
             }
             fit(&main, overhead: countdown)
             fit(&opposite, overhead: 0)
+            // Preserve both edge stacks. Flow surplus cards into independent inner columns.
+            let outer = Set(main.cards + opposite.cards)
+            let stride = (width + padding*2)*k
+            let columns = max(0,Int((visible.width - 2*margin)/stride)-2)
+            var cursor = Array(repeating:max(safeTop+margin,visible.height*0.14),count:columns)
+            let space = CGRect(origin:.zero,size:visible.size)
+            for card in cards where !outer.contains(card) {
+                let left = onMain(card) ? main.anchor == .leftUpper : opposite.anchor == .leftUpper
+                let h = height(card)*k
+                let sequence = left ? Array(cursor.indices) : Array(cursor.indices.reversed())
+                guard let i = sequence.first(where:{ cursor[$0]+h <= visible.height*0.78 }) else {
+                    unplaced.insert(card)
+                    continue
+                }
+                var home = HUDPlacement(x:0,y:0,scale:k)
+                home.move(to:CGPoint(x:margin+CGFloat(i+1)*stride+pad,y:cursor[i]),area:space,
+                          size:CGSize(width:width*k,height:h))
+                overflow[card] = home
+                cursor[i] += h + 6
+            }
             return
         }
         let shared = exactScale ?? (load > 0 ? min(requested, 1 / load) : requested)

@@ -9,7 +9,7 @@ struct ShopDetectionTests {
             for pins: Set<OverlayModule> in [[.vision, .goal], [.goal, .jungler]] {
                 let cards = OverlayMoment.shop.cards(preset: preset, ordered: order, pins: pins,
                     available: Set(order), custom: [:], alert: false)
-                #expect(cards.count == 2)
+                #expect(Set(cards) == pins.union([.shopping,.nextBuy]))
                 #expect(cards.contains(.shopping))
                 #expect(cards.contains(pins.contains(.jungler) ? .jungler : .vision))
                 let fallback = OverlayMoment.shop.cards(preset: preset, ordered: order, pins: pins,
@@ -233,5 +233,25 @@ extension ShopDetectionTests {
         #expect(alert().isEmpty)
         settings.select(.spike, for: .alive, enabled: true)
         #expect(alert() == [.spike])
+    }
+}
+
+extension ShopDetectionTests {
+    @Test func repeatGoldClicksAcrossCounterAfterCalibrationAndReload() throws {
+        let area = CGRect(x:-1920,y:120,width:1920,height:1080)
+        let button = try #require(ShopButton(point:CGPoint(x:-884,y:146),in:area,aram:false))
+        var settings = Settings()
+        settings.goldProfiles["Dell"] = button
+        let stored = try JSONDecoder().decode(Settings.self,from:JSONEncoder().encode(settings))
+        let saved = try #require(stored.goldProfiles["Dell"])
+        for x in [-920,-884,-842] {
+            let click = CGPoint(x:CGFloat(x),y:158)
+            #expect(saved.matches(click,in:area,aram:false))
+        }
+        let changed = CGRect(x:-1920,y:120,width:1919,height:1080)
+        #expect(saved.matches(CGPoint(x:-884,y:146),in:changed,aram:false))
+        #expect(!saved.matches(CGPoint(x:-884,y:199),in:area,aram:false))
+        #expect(!saved.matches(CGPoint(x:-770,y:146),in:area,aram:false))
+        #expect(!saved.matches(CGPoint(x:1036,y:146),in:area,aram:false))
     }
 }

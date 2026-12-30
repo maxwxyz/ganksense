@@ -216,7 +216,16 @@ public struct CounterBuildEngine: Sendable {
     /// the given base is used only while it still resolves to legal core items (op.gg drift / unknown ids).
     private func resolvedBase(_ base: BaseBuild?, champion: DDChampion, role: Role, aram: Bool,
                               shop: Set<Int>) -> BaseBuild {
-        if let base, base.core.contains(where: { isLegalBaseItem($0, shop: shop) }) { return base }
+        if var base, base.core.contains(where: { isLegalBaseItem($0, shop: shop) }) {
+            if let id = base.boots, shop.contains(id), let item = catalog.item(id), item.isBoots, item.depth >= 2 { return base }
+            let embedded = (base.core + base.situational).first { id in
+                guard shop.contains(id), let item = catalog.item(id) else { return false }
+                return item.isBoots && item.depth >= 2
+            }
+            base.boots = embedded ?? ClassTemplates.baseBuild(for: champion, role: role, aram: aram,
+                                                              catalog: catalog, patch: catalog.version).boots
+            return base
+        }
         return ClassTemplates.baseBuild(for: champion, role: role, aram: aram, catalog: catalog, patch: catalog.version)
     }
 

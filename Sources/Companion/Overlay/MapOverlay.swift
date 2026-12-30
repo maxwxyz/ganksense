@@ -7,6 +7,8 @@ struct MapBoard: View {
     let model: AppModel
     var sample = false
     @State private var selected = MapBook.Kind.jungle
+    @State private var camp = ""
+    private let camps = ["Red","Blue","Gromp","Wolves","Raptors","Krugs","Crab","Herald","Grubs"]
     private var c: Coordinator { model.coordinator }
     private var now: Double { sample ? 100 : c.snapshot?.gameData?.gameTime ?? 0 }
     private var notes: [MapBook.Note] {
@@ -20,7 +22,7 @@ struct MapBoard: View {
         VStack(spacing:4) {
             HStack(spacing:3) {
                 ForEach(MapBook.Kind.allCases,id:\.rawValue) { kind in
-                    Button { selected = kind } label: {
+                    Button { selected = kind; camp = "" } label: {
                         Text(LocalizedStringKey(kind.rawValue)).font(.system(size:11,weight:.bold))
                             .foregroundStyle(selected == kind ? Color.black : Color.white)
                             .padding(4).background(selected == kind ? LeagueTheme.teal : Color.white.opacity(0.13),
@@ -28,6 +30,21 @@ struct MapBoard: View {
                     }.buttonStyle(.plain)
                 }
             }.disabled(sample)
+            if !sample {
+                HStack {
+                    Menu(camp.isEmpty ? "Camp" : camp) {
+                        ForEach(camps,id:\.self) { name in Button(name) { camp = name } }
+                        Button("×") { camp = "" }
+                    }
+                    if !camp.isEmpty, Crest(rawValue:camp) == nil {
+                        Stepper("\(c.settings.desk.durations[camp] ?? 0)s") {
+                            change(5)
+                        } onDecrement: { change(-5) }
+                    } else {
+                        Button("★") { c.camp("★",at:nil); model.feedback("★") }
+                    }
+                }.controlSize(.small)
+            }
             ZStack {
                 RoundedRectangle(cornerRadius:8).fill(Color(red:0.06,green:0.18,blue:0.17))
                 Path { p in
@@ -54,15 +71,38 @@ struct MapBoard: View {
                     }.position(x:note.point.x*158,y:note.point.y*158)
                 }
                 if !sample {
-                    MapInput { point, remove in c.placeMap(selected,point:point,remove:remove) }
+                    MapInput { point, remove in
+                        if remove {
+                            c.camp("",at:point,erase:true)
+                            c.placeMap(selected,point:point,remove:true)
+                        } else if camp.isEmpty {
+                            c.placeMap(selected,point:point)
+                        } else if let crest = Crest(rawValue:camp) {
+                            c.markBuff(crest,.dropped)
+                            let seconds = c.buffReadings.first { $0.label == camp + " camp" }?.seconds ?? c.settings.campSeconds
+                            c.camp(camp,at:point,duration:seconds)
+                            model.feedback(camp)
+                        } else if let duration = c.settings.desk.durations[camp], duration > 0 {
+                            c.camp(camp,at:point,duration:duration)
+                            model.feedback(camp)
+                        } else { model.feedback(c.uiLanguage == "de" ? "Dauer wählen" : "Choose seconds") }
+                    }
                 }
             }.frame(width:158,height:158)
             if sample { Text("Test HUD · 5 s") }
             else { Text("Click to mark · Right-click to remove") }
         }
         .font(.caption).foregroundStyle(LeagueTheme.text).padding(6)
-        .frame(width:230,height:222).background(Color.black.opacity(0.91),in:RoundedRectangle(cornerRadius:10))
+        .frame(width:230,height:sample ? 222 : 254).background(Color.black.opacity(0.91),in:RoundedRectangle(cornerRadius:10))
         .environment(\.locale, Locale(identifier:c.uiLanguage))
+    }
+}
+
+extension MapBoard {
+    private func change(_ delta:Int) {
+        var settings = c.settings
+        settings.desk.durations[camp] = min(900,max(0,(settings.desk.durations[camp] ?? 0)+delta))
+        c.updateSettings(settings)
     }
 }
 
@@ -92,6 +132,8 @@ private struct MapInput: NSViewRepresentable {
     }
     private let board = make(interactive:true)
     private let border = make(interactive:false)
+    private let glass = make(interactive:false)
+    private var lastSize = CGSize.zero
     private var sampleMode:Bool?
     private var cancel:Task<Void,Never>?
     private var calibratingFrame:CGRect?
@@ -99,6 +141,7 @@ private struct MapInput: NSViewRepresentable {
     var busy:Bool { border.isVisible }
 
     func close() {
+        glass.orderOut(nil)
         board.orderOut(nil)
         border.orderOut(nil)
         cancel?.cancel()
@@ -108,10 +151,24 @@ private struct MapInput: NSViewRepresentable {
     func refresh(_ model:AppModel, area:GameScreen.Area?, show:Bool, sample:Bool) {
         guard let area else { close(); return }
         if let frame = calibratingFrame, frame != area.frame { close() }
+        let settings = model.coordinator.settings
+        let live = Self.rect(model,frame:area.frame)
+        if !busy && !sample && !settings.desk.mapLayers.isEmpty &&
+            (!settings.desk.manualMapOnly || settings.mapProfiles[model.calibrationID] != nil) {
+            if glass.contentView == nil || lastSize != live.size {
+                let host = NSHostingView(rootView:RiftLayer(model:model,size:live.size))
+                host.sizingOptions = []
+                glass.contentView = host
+                lastSize = live.size
+            }
+            if glass.frame != live { glass.setFrame(live,display:true) }
+            glass.ignoresMouseEvents = true
+            glass.orderFrontRegardless()
+        } else { glass.orderOut(nil) }
         guard !busy, show else { if board.isVisible { board.orderOut(nil) }; return }
         let left = model.leaguePreferences?.mapLeft ?? model.coordinator.settings.minimapLeft
         let r = area.visible
-        let target = CGRect(x:left ? r.maxX-238 : r.minX+8,y:r.minY+8,width:230,height:222)
+        let target = CGRect(x:left ? r.maxX-238 : r.minX+8,y:r.minY+8,width:230,height:sample ? 222 : 254)
         guard r.contains(target) else { board.orderOut(nil); return }
         if sampleMode != sample {
             sampleMode = sample

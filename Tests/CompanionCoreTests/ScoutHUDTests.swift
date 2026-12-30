@@ -13,7 +13,7 @@ import Testing
     }
     let shop = OverlayMoment.shop.cards(preset: .standard, ordered: order, pins: [],
                                        available: Set(order), custom: ["shop.jungler": true], alert: false)
-    #expect(shop == [.nextBuy, .jungler])
+    #expect(shop == [.nextBuy, .shopping, .jungler])
     let tab = OverlayMoment.tab.cards(preset: .standard, ordered: order, pins: [],
                                      available: Set(order), custom: ["tab.jungler": false], alert: false)
     #expect(!tab.contains(.jungler))

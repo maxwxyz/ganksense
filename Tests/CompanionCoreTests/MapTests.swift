@@ -108,3 +108,12 @@ extension MapTests {
         #expect(LCUClient.scoutSamples(data,puuid:"requested").isEmpty)
     }
 }
+
+@Test func calibrationNeverCrossesMapOrScreen() throws {
+    var s = Settings()
+    s.mapProfiles["Dell_1920_1080_SR_A"] = CGRect(x:0,y:0,width:180,height:180)
+    #expect(s.nearbyProfile("Dell_1919_1080_SR_A") == "Dell_1920_1080_SR_A")
+    for key in ["Dell_1820_1080_SR_A","Mac_1920_1080_SR_A","Dell_1920_1080_ARAM_A","Dell_1920_1080_SR_B"] {
+        #expect(s.nearbyProfile(key) == key)
+    }
+}

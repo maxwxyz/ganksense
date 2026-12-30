@@ -23,6 +23,7 @@ final class GameSession {
     var spikeLog: [GameContext.Spike] = []
     var jungler = JunglerTracker()
     var laneNotebook = LaneNotebook()
+    var notes = RiftNotes()
     var timers = BuffTimers()
     var signals = HUDAlerts()
     var freshSpikes = [SpikeAlert]()
@@ -181,6 +182,7 @@ final class GameSession {
             record.score = Scoreline(kills: scores.kills, deaths: scores.deaths,
                                      assists: scores.assists, cs: scores.creepScore)
         }
+        if !notes.history.isEmpty { record.observations = notes.history }
         record.queueID = paceQueue
         if tierPace?.role == role { record.tierPace = tierPace }
         if !paceMinutes.isEmpty { record.paceMinutes = paceMinutes }

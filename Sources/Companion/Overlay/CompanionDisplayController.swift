@@ -434,9 +434,7 @@ private struct CompanionBoard: View {
             }.frame(width: 298)
             VStack(alignment: .leading, spacing: 8) {
                 if let guide = c.laneGuide { LaneGuideCard(guide: guide) }
-                if !snapshot.isHowlingAbyss {
-                    MarkerPad(model:model,compact:true)
-                }
+
                 if let tip = c.liveTip { CoachingCard(tip: tip) }
             }.frame(width: 312)
         }
@@ -453,9 +451,7 @@ private struct CompanionBoard: View {
                 if let jungler = c.jungleIndicator {
                     HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
                 }
-                if c.settings.showTabMap && (snapshot.isSummonersRift || snapshot.isPracticeTool) {
-                    MapBoard(model:model)
-                } else {
+                Group {
                     if let plan = c.teamPlan, !plan.equipment.isEmpty {
                         EquipmentCard(plan: plan)
                     } else if let plan = c.teamPlan {

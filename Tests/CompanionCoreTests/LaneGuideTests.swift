@@ -91,17 +91,17 @@ private func laneGame() throws -> LiveGameSnapshot {
     #expect(tracker.update(game) == nil)
 }
 
-@Test func fourMinutePickupCanStartWhenTabHasNoOtherTimers() throws {
+@Test func oneMinutePickupCanStartWhenTabHasNoOtherTimers() throws {
     var game = try laneGame()
     var timers = BuffTimers()
     let s = try JSONDecoder().decode(Settings.self, from: Data(#"{"pickupSeconds":60}"#.utf8))
-    #expect(s.pickupSeconds == 240)
+    #expect(s.pickupSeconds == 60)
     #expect(!timers.readings(game, settings: s).contains(where: { $0.pickup }))
     timers.mark(.blue, .dropped, at: 410)
-    #expect(timers.readings(game, settings: s).first?.clock == "4:00")
-    game.gameData?.gameTime = 649
+    #expect(timers.readings(game, settings: s).first?.clock == "1:00")
+    game.gameData?.gameTime = 469
     #expect(timers.readings(game, settings: s).first?.clock == "0:01")
-    game.gameData?.gameTime = 650
+    game.gameData?.gameTime = 470
     #expect(!timers.readings(game, settings: s).contains(where: { $0.pickup }))
     var manual = s
     manual.pickupSeconds = 60

@@ -144,8 +144,10 @@ final class OverlayController {
         let monitor = serial == 0 ? String(display) : "\(CGDisplayVendorNumber(display))-\(CGDisplayModelNumber(display))-\(serial)"
         let profile = "\(monitor)_\(Int(area.frame.width))_\(Int(area.frame.height))_\(rift ? "SR" : "ARAM")_"
             + (prefs?.signature ?? "manual_\(settings.minimapLeft)_\(settings.leagueHUDSize)")
-        if profile != model.calibrationID {
-            model.calibrationID = profile
+        // AppKit can round the same game rectangle differently on Space changes.
+        let stable = settings.nearbyProfile(profile)
+        if stable != model.calibrationID {
+            model.calibrationID = stable
             learnShopUntil = nil
             maps.close()
         }
@@ -573,7 +575,12 @@ final class OverlayController {
             coordinator.updateSettings(settings)
             model.feedback("Gold button saved")
         } else {
-            guard (settings.goldProfiles[model.calibrationID] ?? settings.shopButton)?.matches(point, in: area, aram: snapshot.isHowlingAbyss) == true else { return }
+            guard (settings.goldProfiles[model.calibrationID] ?? settings.shopButton)?.matches(point, in: area, aram: snapshot.isHowlingAbyss) == true else {
+                if point.y < area.minY + 70, abs(point.x - area.midX) < area.width * 0.22 {
+                    model.overlayDiagnostics.trace("Gold area click outside calibration")
+                }
+                return
+            }
         }
         tab.showShop(from: .button)
     }
@@ -678,6 +685,8 @@ final class OverlayController {
                                 safeTop: screen?.safeAreaInsets.top ?? 0)
         let stamp = state.stamp(rails.main.cards) + "/" + state.stamp(rails.opposite.cards)
         set(\.rails, rails)
+        layoutDetached.formUnion(rails.overflow.keys)
+        if preview == .off, settings.quickHUD, tab.gameFrontmost { controls.refresh(area) }
         let rebuild = stamp != lastLayout || restart
         if rebuild {
             state.bounds.removeAll()
@@ -826,7 +835,9 @@ final class OverlayController {
         let moment = preview != .off ? previewMoment : (testMoment ?? detected)
         let drawMap = preview == .off && moment == .tab && coordinator.settings.showTabMap &&
             !model.editingHUD && !quickHUD.isOpen && tab.gameFrontmost && (mapFrame != nil || testMoment == .tab)
-        maps.refresh(model,area:drawMap || maps.busy ? targetArea() : nil,show:drawMap,sample:testMoment != nil)
+        let glass = preview == .off && testMoment == nil && mapFrame != nil && tab.gameFrontmost &&
+            !model.editingHUD && !quickHUD.isOpen && coordinator.settings.overlayEnabled
+        maps.refresh(model,area:glass || drawMap || maps.busy ? targetArea() : nil,show:drawMap,sample:testMoment != nil)
         let shop = preview == .off && tab.shopOpen
         let raise = OverlayVisibility.raisePanels(active: state.active, from: state.moment, to: moment,
                                                   shopChanged: shop != previousShop)
@@ -1117,7 +1128,7 @@ extension OverlayController {
                     let hud = OverlayState()
                     hud.content = content(from: sample)
                     hud.content.spike = nil
-                    hud.content.pickupDuration = 240
+                    hud.content.pickupDuration = AppSettings().pickupSeconds
                     hud.moment = moment
                     hud.full = moment != .alive
                     hud.active = true
