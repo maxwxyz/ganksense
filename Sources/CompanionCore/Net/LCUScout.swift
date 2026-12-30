@@ -31,23 +31,25 @@ extension LCUClient {
     }
 
     static func scoutSamples(_ data: Data, puuid: String) -> [MatchSummary] {
-        let summaries = decodeMatches(data, puuid: puuid)
         guard !puuid.isEmpty, let list = object(data)?["games"] as? Object,
-              let matches = list["games"] as? [Object] else { return summaries }
-        var samples = [Int: (Role, Scoreline)]()
-        for match in matches {
-            guard let id = match["gameId"] as? Int, match["queueId"] as? Int == 420,
-                  let player = currentPlayer(match, puuid: puuid, summonerID: nil),
-                  let role = role(of: player), let stats = player["stats"] as? Object,
-                  let score = scoreline(stats) else { continue }
-            samples[id] = (role, score)
+              let matches = list["games"] as? [Object] else { return [] }
+        var seen = Set<Int>()
+        var games = [MatchSummary]()
+        for m in matches {
+            guard let id = m["gameId"] as? Int, id > 0, let queue = m["queueId"] as? Int,
+                  let start = m["gameCreation"] as? Double, let seconds = m["gameDuration"] as? Int,
+                  let player = currentPlayer(m, puuid:puuid, summonerID:nil),
+                  let stats = player["stats"] as? Object, let won = stats["win"] as? Bool,
+                  let champion = player["championId"] as? Int, seen.insert(id).inserted else { continue }
+            var value = MatchSummary(gameId:id, start:Date(timeIntervalSince1970:start/1000),
+                durationSec:seconds,queueId:queue,win:won,championKey:champion,remake:seconds < 300)
+            if queue == 420 {
+                value.sampleRole = role(of:player)
+                value.sampleScore = scoreline(stats)
+            }
+            games.append(value)
         }
-        return summaries.map { summary in
-            var value = summary
-            value.sampleRole = samples[summary.gameId]?.0
-            value.sampleScore = samples[summary.gameId]?.1
-            return value
-        }
+        return games.sorted { $0.start > $1.start }
     }
 
     private func myPuuid() async -> String? {
@@ -90,6 +92,8 @@ extension LCUClient {
             var championId: Int?
             var puuid: String?
             var summonerName: String?
+            var displayName: String?
+            var riotId: String?
             var gameName: String?
             var tagLine: String?
             var riotIdGameName: String?
@@ -118,7 +122,8 @@ extension LCUClient {
             let built = members.enumerated().map { i, m -> ScoutPlayer in
                 var name = firstText(m.gameName, m.riotIdGameName)
                 var tag = firstText(m.tagLine, m.riotIdTagLine)
-                if name.isEmpty, let raw = m.summonerName?.trimmingCharacters(in: .whitespaces) {
+                let raw = firstText(m.riotId, m.displayName, m.summonerName)
+                if name.isEmpty, !raw.isEmpty {
                     let parts = raw.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)
                     name = String(parts[0])
                     if parts.count == 2, tag.isEmpty { tag = String(parts[1]) }
@@ -148,6 +153,15 @@ extension LCUClient {
             teams = [ScoutTeam(title: "Blue team", players: one), ScoutTeam(title: "Red team", players: two)]
         }
         teams.removeAll { $0.players.isEmpty }
+        if let position = (one + two).first(where: \.isMe)?.position,
+           let role = Role(lcuPosition: position) {
+            for i in teams.indices {
+                let hits = teams[i].players.indices.filter { j in
+                    teams[i].players[j].position.flatMap(Role.init(lcuPosition:)) == role
+                }
+                if hits.count == 1 { teams[i].players[hits[0]].laneMatch = true }
+            }
+        }
         return ScoutRoster(teams: teams, region: region)
     }
 

@@ -42,7 +42,7 @@ struct ScoutSection: View {
                             ForEach(team.players) { player in
                                 ScoutRow(model: model, player: player, isOpen: openRow == player.id) {
                                     toggle(player.id)
-                                }
+                                }.laneFocus(player.isMe || player.laneMatch)
                             }
                         }
                     }

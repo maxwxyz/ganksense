@@ -77,6 +77,11 @@ final class OverlayState {
     /// The current moment allows the item value card.
     var showGold = false
     var rails = OverlayRails()
+    @ObservationIgnored var rendered = [Bool:String]()
+    @ObservationIgnored var canvasStamp = ""
+    func stamp(_ cards:[OverlayModule]) -> String {
+        moment.rawValue + "[" + cards.map(\.rawValue).joined(separator:",") + "]"
+    }
     /// the settings preview closes at this time; the hud shows a draining bar until then.
     var previewEndsAt: Date?
 
@@ -200,7 +205,10 @@ struct OverlayView: View {
         .frame(width: LeagueTheme.moduleWidth * k)
         .environment(\.hudScale, k)
         .environment(\.hudOpacity, state.opacity)
-        .animation(spring, value: list)
+        .onChange(of: state.stamp(list), initial: true) { _, value in
+            state.rendered[opposite] = value
+        }
+        .id(state.moment)
         .animation(spring, value: content.suggestion?.next.id)
         .padding(OverlayLayout.shadowPadding * k)
         // Use the normal window compositor. A single offscreen Metal texture

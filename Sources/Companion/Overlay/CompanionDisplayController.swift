@@ -188,7 +188,7 @@ private struct ScoutFormLine: View {
     var body: some View {
         HStack(spacing: 5) {
             if let rate = form.percent {
-                Text(verbatim: "\(rate)% (\(form.games))")
+                Text(verbatim: "Solo \(rate)% (\(form.games))")
                     .foregroundStyle(LeagueTheme.text)
                     .help("Solo/Duo season win rate and games played")
             }
@@ -290,7 +290,7 @@ private struct CompanionBoard: View {
     /// Keep a predictable reading order and fit the whole overview without scrolling.
     private var overview: some View {
         GeometryReader { proxy in
-            let height: CGFloat = c.phase == .inGame && c.settings.coachEnabled ? 482 : 410
+            let height: CGFloat = c.phase == .inGame ? (page == .scoreboard ? 560 : 530) : 440
             let scale = min(proxy.size.width / 956, proxy.size.height / height)
             Group {
                 if c.phase == .client(.champSelect) {
@@ -309,7 +309,7 @@ private struct CompanionBoard: View {
                             if let tip = c.advisor.matchup?.tip { Text(tip).lineLimit(3) }
                         }.frame(width: 420, alignment: .leading)
                     }
-                } else if c.phase == .inGame, !c.gameClockRunning, let board = c.scout.board {
+                } else if c.phase == .inGame, !c.gameClockRunning, let board = c.scout.board?.visibleRoster(c.snapshot,catalog:c.championCatalog) {
                     ScoutCard(board: board, loadingRanks: c.scout.loadingRanks,
                               iconURL: { model.coordinator.settings.artEnabled ? model.championIconURL(key: $0) : nil },
                               championName: { c.championCatalog?.champion(key: $0)?.name },
@@ -400,7 +400,7 @@ private struct CompanionBoard: View {
 
     /// Two five-player columns and a third column of context. Nothing needs a scroll or focus change.
     private func scoreboard(_ snapshot: LiveGameSnapshot) -> some View {
-        let lookup = ScoutLookup(snapshot.allPlayers, board: c.scout.board)
+        let lookup = ScoutLookup(snapshot.allPlayers, board: c.scout.board?.visibleRoster(snapshot,catalog:c.championCatalog))
         return HStack(alignment: .top, spacing: 12) {
             roster("Your team", players: snapshot.me.map { [$0] + snapshot.allies } ?? [], lookup: lookup)
             roster("Opponents", players: snapshot.enemies, lookup: lookup)
@@ -445,7 +445,7 @@ private struct CompanionBoard: View {
             HStack(spacing: 4) {
                 Text(LocalizedStringKey(title)).leagueLabel(color: LeagueTheme.gold, size: 12)
                 Spacer(minLength: 0)
-                Text("Solo/Duo · Streak").font(.caption).foregroundStyle(LeagueTheme.muted)
+                Text("Client · Solo / Rift W–L").font(.caption).foregroundStyle(LeagueTheme.muted)
             }
             if players.isEmpty { Text("Waiting for players").foregroundStyle(LeagueTheme.muted) }
             ForEach(Array(players.prefix(5).enumerated()), id: \.offset) { _, player in
@@ -456,6 +456,7 @@ private struct CompanionBoard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         portrait(player.championID)
+                            .overlay(Circle().stroke(c.snapshot?.focus(player) == true ? LeagueTheme.gold : .clear,lineWidth:2))
                         Text(row.champion).fontWeight(.semibold)
                             .foregroundStyle(row.dead ? LeagueTheme.muted : LeagueTheme.text)
                         Text(row.role).foregroundStyle(LeagueTheme.muted)
@@ -490,11 +491,22 @@ private struct CompanionBoard: View {
                         }
                         Spacer(minLength: 0)
                         if let form { ScoutFormLine(form: form) }
-                    }.frame(height: 23)
+                    }.frame(height: 22)
+                    if let recent = form?.recent {
+                        HStack(spacing:4) {
+                            ResultStrip(recent:recent)
+                            Text(recent.rates).font(.system(size:11,weight:.medium)).monospacedDigit()
+                                .foregroundStyle(LeagueTheme.text)
+                        }
+                    } else if form == nil {
+                        Text("History unavailable").font(.caption).foregroundStyle(LeagueTheme.muted)
+                    }
+
                 }
                 .font(LeagueTheme.body(12, .medium))
                 .lineLimit(1).minimumScaleFactor(0.75)
-                .frame(height: 65).frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 82).frame(maxWidth: .infinity, alignment: .leading)
+                .laneFocus(c.snapshot?.focus(player) == true)
             }
         }
         .padding(10)

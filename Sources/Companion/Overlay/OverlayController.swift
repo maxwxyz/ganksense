@@ -40,6 +40,80 @@ final class OverlayController {
     }
     private var tabHeld = false
     private var previousShop = false
+    private var health = HUDHealth()
+    private var testMoment: OverlayMoment?
+    private var testTask: Task<Void,Never>?
+    private var testContent: OverlayContent?
+    private var lastLayout = ""
+    private var restart = false
+
+    private func test(_ moment: OverlayMoment?) {
+        guard tab.gameFrontmost, coordinator.liveStatus == .connected, coordinator.phase == .inGame else { return }
+        quickHUD.close()
+        testTask?.cancel()
+        testMoment = nil
+        testContent = nil
+        restart = true
+        guard let moment else {
+            model.feedback("HUD")
+            update()
+            return
+        }
+        let session = coordinator.snapshot?.me?.championID
+        testTask = Task { [weak self] in
+            guard let sample = await PreviewData.overlay(), !Task.isCancelled, let self,
+                  self.tab.gameFrontmost, self.coordinator.phase == .inGame,
+                  self.coordinator.snapshot?.me?.championID == session else { return }
+            self.previewMoment = moment
+            self.previewARAM = false
+            var data = self.content(from:sample)
+            data.jungler = JunglerStatus(champion:"Vi",state:.marked("Mid · Test"))
+            data.spike = nil
+            self.testContent = data
+            self.testMoment = moment
+            self.model.feedback("Test · " + moment.rawValue)
+            self.update()
+            do { try await Task.sleep(for:.seconds(5)) } catch { return }
+            self.testMoment = nil
+            self.testContent = nil
+            self.restart = true
+            self.update()
+        }
+    }
+
+    private func validateHUD() {
+        guard shown, !frozen, !model.editingHUD, preview == .off, testMoment == nil else { return }
+        let expected = liveMoment()
+        var lag = expected != state.moment
+        var output = [String]()
+        for (side, window, stack) in [(false,panel,state.rails.main),(true,otherPanel,state.rails.opposite)] {
+            guard !stack.cards.isEmpty else { continue }
+            let stamp = state.rendered[side] ?? "pending"
+            let visible = window.isVisible && window.isOnActiveSpace && window.alphaValue > 0
+            output.append(visible ? stamp : "hidden")
+            if !visible || stamp != state.stamp(stack.cards) { lag = true }
+        }
+        let free = state.visibleCards.filter { layoutDetached.contains($0) }
+        if !free.isEmpty {
+            output.append(state.canvasStamp)
+            if !controls.hasVisibleCards || state.canvasStamp != state.stamp(free) { lag = true }
+        }
+        let text = "Input \(expected.rawValue) · HUD \(state.moment.rawValue) · " +
+            (output.isEmpty ? "—" : output.joined(separator:" / "))
+        model.overlayDiagnostics.trace(text)
+        if health.repair(mismatch:lag, time:ProcessInfo.processInfo.systemUptime) {
+            model.overlayDiagnostics.trace("Rebuild · " + text)
+            restart = true
+            update()
+        }
+    }
+
+    private func liveMoment() -> OverlayMoment {
+        let game = coordinator.snapshot
+        return OverlayMoment.resolve(tab:tabHeld, dead:game?.localPlayerDead == true,
+            time: game?.gameData?.gameTime ?? 0, starting: coordinator.settings.isPinned(.nextBuy) &&
+            coordinator.suggestion?.reasons.contains("starting item") == true, shop:tab.shopOpen)
+    }
     private var learnShopUntil: TimeInterval?
     private var shopClickArea: CGRect?
     private var frozen = false
@@ -82,6 +156,7 @@ final class OverlayController {
             if self.state.temporaryPin == card { self.state.temporaryPin = nil }
             self.update()
         }
+        model.tryHUD = { [weak self] in self?.test($0) }
         model.learnShopButton = { [weak self] in self?.learnShopButton() }
         tab.onShopClick = { [weak self] point in self?.shopClick(point) }
         tab.quickOpen = { [weak self] in self?.quickHUD.isOpen == true || self?.model.editingHUD == true }
@@ -222,6 +297,12 @@ final class OverlayController {
         let lane = liveVisible && settings.laneShortcuts && c.snapshot?.isHowlingAbyss == false
         let quick = settings.quickHUD && !c.tft.active
         let gameActive = running && tab.gameFrontmost && preview == .off && !c.tft.active
+        if !gameActive {
+            testTask?.cancel()
+            testContent = nil
+            testMoment = nil
+            if model.hudMoment != .alive { model.hudMoment = .alive }
+        }
         if !gameActive || !quick || !shopEnabled || model.editingHUD {
             learnShopUntil = nil
         } else if let end = learnShopUntil, ProcessInfo.processInfo.systemUptime >= end {
@@ -325,7 +406,7 @@ final class OverlayController {
             if settings.showGoldLead { content.comparison = c.personalComparison }
             content.guide = c.laneGuide
             content.plan = c.teamPlan
-            set(\.content, content)
+            set(\.content, testContent ?? content)
             // Keep the original alert deadlines and trigger history. Returning to League must not replay old alerts.
             guard !background else {
                 model.overlayDiagnostics.record(.game, "Hidden · League is in the background")
@@ -377,6 +458,7 @@ final class OverlayController {
         case .shop:
             guard settings.overlayEnabled, settings.showShopOverlay else { return }
             quickHUD.close()
+            restart = true
             tab.showShop(from: .menu)
             return
         }
@@ -468,7 +550,10 @@ final class OverlayController {
                       self.tab.gameFrontmost else { return }
                 self.tab.syncFrontmost()
                 guard self.tab.gameFrontmost else { self.update(); return }
+                // Resolve independently of SwiftUI observation, including death and shop.
+                self.update()
                 self.keepHUDInFront()
+                self.validateHUD()
             }
         }
     }
@@ -519,8 +604,28 @@ final class OverlayController {
                                 exactScale: exactScale, heights: state.cardHeights, reference: state.layoutReference,
                                 readable: true, minimapLeft: settings.minimapLeft, hudSize: CGFloat(settings.leagueHUDSize),
                                 safeTop: screen?.safeAreaInsets.top ?? 0)
+        let stamp = state.stamp(rails.main.cards) + "/" + state.stamp(rails.opposite.cards)
+        let rebuild = stamp != lastLayout || restart
+        if rebuild {
+            state.bounds.removeAll()
+            state.freeBounds.removeAll()
+            state.buffBounds.removeAll()
+            state.rendered.removeAll()
+            // Give each change of scene a fresh hosting tree. Window visibility
+            // alone does not say which SwiftUI rows AppKit has presented.
+            for w in [panel, otherPanel] { w.orderOut(nil) }
+            panel = OverlayPanel(state:state, opposite:false)
+            otherPanel = OverlayPanel(state:state, opposite:true)
+            if !model.editingHUD, preview == .off, settings.quickHUD, tab.gameFrontmost {
+                controls.invalidateCanvas()
+                controls.refresh(area)
+            }
+            lastLayout = stamp
+            restart = false
+            model.overlayDiagnostics.trace((testMoment == nil ? "Layout " : "Test ") + stamp)
+        }
         set(\.rails, rails)
-        let changedDisplay = targetDisplay != area.display
+        let changedDisplay = rebuild || targetDisplay != area.display
         targetDisplay = area.display
         orderNote = ""
         place(panel, stack: rails.main, raise: raise || changedDisplay, order: area.order)
@@ -644,12 +749,9 @@ final class OverlayController {
                 moment: state.moment, preset: state.preset, cards: placed.isEmpty ? cards : cards.filter { placed.contains($0) }, active: state.active,
                 onScreen: layoutReady && !placed.isEmpty, preview: preview != .off, tabEnabled: coordinator.settings.showWhileHoldingTab) + suffix)
         }
-        let game = coordinator.snapshot
-        let moment = preview != .off ? previewMoment : OverlayMoment.resolve(
-            tab: tabHeld, dead: game?.localPlayerDead == true,
-            time: game?.gameData?.gameTime ?? 0,
-            starting: coordinator.settings.isPinned(.nextBuy) &&
-                coordinator.suggestion?.reasons.contains("starting item") == true, shop: tab.shopOpen)
+        let detected = liveMoment()
+        if preview == .off && model.hudMoment != detected { model.hudMoment = detected }
+        let moment = preview != .off ? previewMoment : (testMoment ?? detected)
         let shop = preview == .off && tab.shopOpen
         let raise = OverlayVisibility.raisePanels(active: state.active, from: state.moment, to: moment,
                                                   shopChanged: shop != previousShop)
@@ -657,15 +759,15 @@ final class OverlayController {
         let settings = coordinator.settings
         set(\.moment, moment)
         set(\.preset, settings.overlayPreset)
-        let aram = preview != .off ? previewARAM : game?.isHowlingAbyss == true
+        let aram = preview != .off ? previewARAM : coordinator.snapshot?.isHowlingAbyss == true
         set(\.order, aram ? settings.aramOrder : settings.riftOrder)
         let full = preview != .off ? !alertsDemo : moment != .alive
         let gold = (moment == .tab || moment == .dead) && full
         let pinned = settings.persistentCards
         if let card = state.temporaryPin, !settings.clickToPin || !state.available(card) { state.temporaryPin = nil }
         // Decide from the new choices, even when removing the final card.
-        set(\.pinned, pinned)
-        set(\.choices, settings.cardMoments)
+        set(\.pinned, testMoment == nil ? pinned : OverlayModule.recommended)
+        set(\.choices, testMoment == nil ? settings.cardMoments : [:])
         set(\.opacity, settings.panelOpacity)
         if full || !alertTimers.isEmpty || !state.visibleCards.isEmpty {
             collapseTask?.cancel(); collapseTask = nil
@@ -740,6 +842,8 @@ final class OverlayController {
     private func hide() {
         guard shown else { return }
         shown = false
+        lastLayout = ""
+        health = HUDHealth()
         recheck?.cancel()
         targetDisplay = nil
         panel.orderOut(nil)

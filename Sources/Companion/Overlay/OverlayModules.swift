@@ -472,6 +472,8 @@ struct GoldLeadCard: View {
                                 .capCentered(size: 12 * k, weight: .semibold)
                         }
                         .frame(maxWidth: .infinity)
+                        .padding(.vertical, 3 * k)
+                        .laneFocus(r.isMe)
                     }
                 }
             }

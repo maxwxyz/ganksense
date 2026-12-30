@@ -35,6 +35,8 @@ final class AppModel {
 
     /// A filtered foreground-game hold shared by the HUD and both companion windows.
     var companionTabHeld = false
+    var hudMoment = OverlayMoment.alive
+    @ObservationIgnored var tryHUD: ((OverlayMoment?) -> Void)?
     var lastTab: Date?
     var lastShop: (date: Date, source: TabWatcher.ShopTrigger)?
     var unregisteredKeys = [String]()

@@ -119,6 +119,15 @@ struct InGameSettings: View {
                 Text("Then click the gold counter at the bottom of League within 8 seconds.")
                     .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            DisclosureGroup("Test HUD · 5 s") {
+                HStack {
+                    Button("Lane") { model.tryHUD?(.alive) }
+                    Button("Shop") { model.tryHUD?(.shop) }
+                    Button("Death") { model.tryHUD?(.dead) }
+                    Button("Tab") { model.tryHUD?(.tab) }
+                }
+                Button("Restart HUD") { model.tryHUD?(nil) }
+            }
             Button("Edit layout") { model.editingHUD = true }
             Toggle("Icons",isOn:model.setting(\.artEnabled))
             Toggle("Role and matchup hints",isOn:model.setting(\.coachEnabled))

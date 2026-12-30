@@ -108,6 +108,11 @@ public enum OverlayMoment: String, Sendable, Equatable {
            let index = result.lastIndex(where: { $0 != .jungler }) {
             result[index] = purchase
         }
+        if self == .dead {
+            // Reserve room only for selected, available cards. User opt-outs survive.
+            let core = [OverlayModule.insights, .shopping].filter(candidates.contains)
+            result = Array((core + result.filter { !core.contains($0) }).prefix(cap))
+        }
         return result
     }
 }

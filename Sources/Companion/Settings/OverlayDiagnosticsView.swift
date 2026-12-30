@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import CoreGraphics
 import CompanionCore
 
@@ -40,6 +41,14 @@ struct OverlayDiagnosticsView: View {
                     .padding(.bottom, 8)
             }
             RowDivider()
+            if !diagnostics.lastFrame.isEmpty {
+                Text(diagnostics.lastFrame).font(.caption.monospaced()).textSelection(.enabled)
+                Button("Copy last 60 seconds") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(diagnostics.minute(), forType: .string)
+                }
+                RowDivider()
+            }
             if !diagnostics.cards.isEmpty {
                 DisclosureGroup(model.coordinator.uiLanguage == "de" ? "Karten nach Ansicht" : "Cards by view") {
                     ForEach(diagnostics.cards, id: \.date) { entry in

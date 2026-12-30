@@ -57,6 +57,23 @@ public final class OverlayDiagnostics {
         changes = history
     }
 
+    @ObservationIgnored private var frames = [(Date, String)]()
+    package private(set) var lastFrame = ""
+    package func trace(_ text: String, now: Date = Date()) {
+        frames.removeAll { now.timeIntervalSince($0.0) > 60 }
+        // Keep the steady state as well as short transitions between samples.
+        if let previous = frames.last, previous.1 == text, now.timeIntervalSince(previous.0) < 1 { return }
+        frames.append((now, text))
+        if frames.count > 240 { frames.removeFirst(frames.count - 240) }
+        if text != lastFrame { lastFrame = text }
+    }
+
+    package func minute(now: Date = Date()) -> String {
+        frames.filter { now.timeIntervalSince($0.0) <= 60 }.map {
+            $0.0.formatted(date:.omitted,time:.standard) + " · " + $0.1
+        }.joined(separator:"\n")
+    }
+
     public var report: String {
         let summary = Surface.allCases.compactMap { surface in
             current[surface].map { surface.rawValue + " · " + $0 }
@@ -67,7 +84,7 @@ public final class OverlayDiagnostics {
             }
             return entry.snapshot.title(german: false) + " · " + rows.joined(separator: ", ")
         }
-        return (summary + details + changes.map(\.line)).joined(separator: "\n")
+        return (summary + details + changes.map(\.line) + [minute()]).joined(separator: "\n")
     }
 
     public static func game(moment: OverlayMoment, preset: OverlayPreset, cards: [OverlayModule],
