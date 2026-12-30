@@ -81,6 +81,13 @@ extension Coordinator {
         guard let game = trackedSession(for: s, me: me, gameTime: gameTime) else { return }
         applyFlow(to: game)
         game.ingest(s, gameTime: gameTime, catalog: itemCatalog)
+        if settings.desk.autoRole, let role = game.role, settings.desk.profile != role.rawValue {
+            var next = settings
+            next.loadProfile(role.rawValue)
+            updateSettings(next)
+        }
+        let clocks = game.notes.active(at:gameTime)
+        if clocks != campClocks { campClocks = clocks }
         liveResponding = true
         if let current = game.lastSnapshot, current != snapshot {
             snapshot = current
@@ -113,6 +120,7 @@ extension Coordinator {
 
     func newSession(_ s: LiveGameSnapshot, me: Player, roster: String, gameTime: Double) -> GameSession {
         mapBook = MapBook()
+        campClocks = []
         let start = Date(timeIntervalSince1970: (now().timeIntervalSince1970 - gameTime).rounded())
         let champion = Self.champion(of: me, in: championCatalog)
         let championID = champion?.id ?? me.championID

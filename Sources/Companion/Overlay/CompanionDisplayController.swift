@@ -273,12 +273,25 @@ private struct CompanionBoard: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 10)
             Divider()
-            if model.tftSession.active {
-                TFTWorkspace(model: model)
-            } else if page != .details {
-                overview
-            } else {
-                league
+            HStack(spacing:4) {
+                if model.tftSession.active {
+                    TFTWorkspace(model:model)
+                } else if page != .details { overview }
+                else { league }
+                let rows = model.guideRows(model.tftSession.active,second:true)
+                let mirror = model.companionRows()
+                if !rows.isEmpty || !mirror.isEmpty {
+                    ScrollView {
+                        LazyVStack {
+                            ForEach(mirror,id:\.self) { card in
+                                OverlayView(state:model.mirrorHUD,opposite:false,overrideScale:1).row(card,model.mirrorHUD.content)
+                                    .environment(\.hudScale,1).environment(\.hudOpacity,c.settings.panelOpacity)
+                                    .frame(width:LeagueTheme.moduleWidth)
+                            }
+                            ForEach(rows) { row in GuideTile(row:row) }
+                        }
+                    }.frame(width:244)
+                }
             }
         }
         .background(LeagueTheme.navyDeep)
@@ -412,9 +425,6 @@ private struct CompanionBoard: View {
                 } else {
                     Text(c.buildStatus).foregroundStyle(LeagueTheme.gold)
                 }
-                if let jungler = c.jungleIndicator {
-                    HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
-                }
                 if !snapshot.isHowlingAbyss {
                     HStack {
                         ForEach(Crest.allCases, id: \.self) { crest in
@@ -433,10 +443,8 @@ private struct CompanionBoard: View {
                 }
             }.frame(width: 298)
             VStack(alignment: .leading, spacing: 8) {
-                if let guide = c.laneGuide { LaneGuideCard(guide: guide) }
-                if !snapshot.isHowlingAbyss {
-                    MarkerPad(model:model,compact:true)
-                }
+                if let guide = c.laneGuide { LaneGuideCard(guide: guide,includeNotes:false) }
+
                 if let tip = c.liveTip { CoachingCard(tip: tip) }
             }.frame(width: 312)
         }
@@ -450,12 +458,7 @@ private struct CompanionBoard: View {
             roster("Opponents", players: snapshot.enemies, lookup: lookup)
             VStack(alignment: .leading, spacing: 8) {
                 if let lead = c.goldLead { GoldLeadCard(lead: lead) }
-                if let jungler = c.jungleIndicator {
-                    HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
-                }
-                if c.settings.showTabMap && (snapshot.isSummonersRift || snapshot.isPracticeTool) {
-                    MapBoard(model:model)
-                } else {
+                Group {
                     if let plan = c.teamPlan, !plan.equipment.isEmpty {
                         EquipmentCard(plan: plan)
                     } else if let plan = c.teamPlan {
@@ -668,9 +671,6 @@ private struct CompanionBoard: View {
                 if let threat = c.threat, !snapshot.enemies.isEmpty {
                     DamageMix(adShare: threat.adShare)
                     if threat.heavyCC { Text("Enemy team has heavy crowd control").foregroundStyle(LeagueTheme.gold) }
-                }
-                if let jungler = c.jungleIndicator {
-                    HStack { portrait(JunglerTracker.enemyJungler(in:snapshot)?.championID,size:22); JunglerRow(status: jungler) }
                 }
                 if let spike = c.spikeAlerts.first { SpikeRow(alert: spike) }
                 if !c.augments.isEmpty { AugmentsCard(augments: c.augments) }

@@ -36,6 +36,9 @@ struct DeathReviewView: View {
                     }
                     LeagueRule()
                     deathsSection
+                    if coordinator?.settings.desk.reviewMap != false {
+                        MapReview(record:record,de:coordinator?.uiLanguage == "de")
+                    }
                     if !record.isVoid {
                         ReviewInsights(record: record, coordinator: coordinator, performance: performance)
                     }

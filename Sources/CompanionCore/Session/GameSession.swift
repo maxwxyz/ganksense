@@ -23,6 +23,8 @@ final class GameSession {
     var spikeLog: [GameContext.Spike] = []
     var jungler = JunglerTracker()
     var laneNotebook = LaneNotebook()
+    var notes = RiftNotes()
+    var purchases = PurchaseChanges()
     var timers = BuffTimers()
     var signals = HUDAlerts()
     var freshSpikes = [SpikeAlert]()
@@ -129,6 +131,11 @@ final class GameSession {
         }
         suspended = false
         if let position = s.me?.position, let confirmed = Role(livePosition: position) { role = confirmed }
+        let visible = Dictionary(grouping:s.enemies,by:\.championID).compactMapValues { players -> [Int]? in
+            guard players.count == 1, let p = players.first, p.hasInventory else { return nil }
+            return p.items.filter { (0..<6).contains($0.slot) }.map(\.itemID)
+        }
+        purchases.observe(visible,at:gameTime)
         lastSnapshot = s
         lastGameTime = gameTime
         for death in DeathRecorder.deaths(in: s) {
@@ -181,6 +188,7 @@ final class GameSession {
             record.score = Scoreline(kills: scores.kills, deaths: scores.deaths,
                                      assists: scores.assists, cs: scores.creepScore)
         }
+        if !notes.history.isEmpty { record.observations = notes.history }
         record.queueID = paceQueue
         if tierPace?.role == role { record.tierPace = tierPace }
         if !paceMinutes.isEmpty { record.paceMinutes = paceMinutes }

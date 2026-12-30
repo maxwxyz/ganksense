@@ -62,8 +62,28 @@ import Testing
     #expect(sample(280,0) == nil)
 }
 
-@Test func explicitPinsTakePriorityAndCountAgainstTheLimit() {
+@Test func explicitPinsTakePriorityWithoutTruncatingChoices() {
     let list = OverlayMoment.shop.cards(preset:.standard,ordered:[.shopping,.nextBuy],pins:[.goal],
                                         available:Set(OverlayModule.allCases),custom:[:],alert:false)
-    #expect(list == [.goal,.shopping])
+    #expect(list == [.goal,.shopping,.nextBuy])
+}
+
+@Test func explicitChoicesOverrideEveryPresetLimit() {
+    let all = Set(OverlayModule.allCases)
+    for moment in [OverlayMoment.tab,.dead,.shop] {
+        let chosen = Dictionary(uniqueKeysWithValues: all.map { (moment.rawValue + "." + $0.rawValue,true) })
+        #expect(Set(moment.cards(preset:.minimal, ordered:[], pins:[], available:all, custom:chosen, alert:false)) == all)
+    }
+}
+
+@Test func pickupDefaultAndMigration() throws {
+    #expect(Settings().pickupSeconds == 60)
+    for (json,expected) in [(#"{"pickupSeconds":240,"schemaVersion":3}"#,60),
+                           (#"{"pickupSeconds":60}"#,60),(#"{"pickupSeconds":45}"#,45)] {
+        let settings = try JSONDecoder().decode(Settings.self,from:Data(json.utf8))
+        #expect(settings.pickupSeconds == expected)
+    }
+    var custom = Settings()
+    custom.pickupSeconds = 240
+    #expect(try JSONDecoder().decode(Settings.self, from:JSONEncoder().encode(custom)).pickupSeconds == 240)
 }

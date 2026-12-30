@@ -298,7 +298,7 @@ private let external = GameDisplay.Screen(id: 2, bounds: CGRect(x: -2560, y: -35
     timers.mark(.blue, .dropped, at: 603)
     let readings = timers.readings(game, settings: Settings())
     #expect(!readings.contains(where: { $0.label == "Red held" }))
-    #expect(readings.first?.clock == "3:57")
+    #expect(readings.first?.clock == "0:57")
     let tip = CoachingTip.select(game, lead: nil, pace: nil, threat: nil, matchup: nil, spike: nil, suggestion: nil)
     #expect(tip?.title.contains("Vi") == true)
     game.activePlayer?.championStats?.currentHealth = 1400

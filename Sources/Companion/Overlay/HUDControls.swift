@@ -53,7 +53,7 @@ final class FirstClickHost<Content:View>: NSHostingView<Content> {
     override func acceptsFirstMouse(for event:NSEvent?) -> Bool { true }
 }
 
-private final class GearHandle:NSView {
+final class GearHandle:NSView {
     var pressed:(()->Void)?
     var moved:((CGPoint)->Void)?
     var area = CGRect.zero
@@ -142,11 +142,11 @@ private final class GearHandle:NSView {
         !Set(state.visibleCards).isDisjoint(with: detachedCards)
     }
     private var detachedCards: Set<OverlayModule> {
-        let saved = model.coordinator.settings.hudLayouts[
+        let saved = model.coordinator.settings.quickHUD ? model.coordinator.settings.hudLayouts[
             model.coordinator.settings.layoutKey(display:screen,area:canvas.frame,
                 mode:model.coordinator.snapshot?.isHowlingAbyss == true ? "ARAM":"SR",moment:state.moment)
-        ] ?? [:]
-        return Set(saved.keys.compactMap(OverlayModule.init(rawValue:)))
+        ] ?? [:] : [:]
+        return Set(saved.keys.compactMap(OverlayModule.init(rawValue:))).union(state.rails.overflow.keys)
     }
     var hitSurface: (NSWindow,[OverlayModule])? {
         guard hasVisibleCards else { return nil }
@@ -177,7 +177,7 @@ private final class GearHandle:NSView {
         let rect = area.visible
         let id = area.display ?? 0
         key = "\(id)-\(Int(rect.width))x\(Int(rect.height))"
-        if model.editingHUD || (s.overlayEnabled && !s.hudLayouts.isEmpty) {
+        if model.editingHUD || (s.overlayEnabled && (!s.hudLayouts.isEmpty || !state.rails.overflow.isEmpty || !state.rails.unplaced.isEmpty)) {
             if surface == .zero || canvas.contentView == nil || surface != rect.size || id != screen {
                 screen = id
                 surface = rect.size
@@ -195,7 +195,7 @@ private final class GearHandle:NSView {
                 canvas.orderFrontRegardless()
             }
         } else if canvas.isVisible { canvas.orderOut(nil) }
-        if s.showGear && !model.editingHUD {
+        if s.quickHUD && s.showGear && !model.editingHUD {
             let size = CGSize(width:side,height:side)
             let safe = NSScreen.screens.first { GameScreen.displayID($0) == id }?.safeAreaInsets.top ?? 0
             let area = rect.insetBy(dx:8,dy:8)
@@ -246,7 +246,7 @@ private struct HUDCanvas:View {
         drag = nil
     }
     private func placement(_ card:OverlayModule,_ rect:CGRect) -> HUDPlacement {
-        settings.hudLayouts[key(rect)]?[card.rawValue] ?? HUDPlacement(x:0.5,y:0.4)
+        settings.hudLayouts[key(rect)]?[card.rawValue] ?? state.rails.overflow[card] ?? HUDPlacement(x:0.5,y:0.4)
     }
     private func editor(_ rect:CGRect) -> some View {
         VStack(spacing:7) {
@@ -347,7 +347,8 @@ private struct HUDCanvas:View {
     var body:some View {
         GeometryReader { proxy in
             let rect = CGRect(origin:.zero,size:proxy.size)
-            let saved = settings.hudLayouts[key(rect)] ?? [:]
+            let extra = Dictionary(uniqueKeysWithValues:state.rails.overflow.map { ($0.key.rawValue,$0.value) })
+            let saved = (settings.quickHUD ? settings.hudLayouts[key(rect)] ?? [:] : [:]).merging(extra) { own,_ in own }
             ZStack(alignment:bottom ? .bottom : .top) {
                 Color.black.opacity(edit ? 0.25:0)
                 ForEach(OverlayModule.allCases,id:\.self) { card in
@@ -357,6 +358,12 @@ private struct HUDCanvas:View {
                     }
                 }
                 if edit { editor(rect).zIndex(3) }
+                if !state.rails.unplaced.isEmpty && (edit || state.active) {
+                    Text((model.coordinator.uiLanguage == "de" ? "Platz fehlt · " : "No room · ") +
+                        state.rails.unplaced.map(\.title).sorted().joined(separator:", "))
+                        .font(.caption.bold()).padding(5).background(.black.opacity(0.9)).foregroundStyle(.orange)
+                        .frame(maxHeight:.infinity,alignment:.top).padding(.top,40).allowsHitTesting(false)
+                }
             }.onChange(of: state.stamp(state.visibleCards.filter { saved[$0.rawValue] != nil }), initial: true) { _, value in
                 state.canvasStamp = value
             }.coordinateSpace(name:"canvas").coordinateSpace(name:"hud-panel")

@@ -5,6 +5,7 @@ import CompanionCore
 @MainActor @Observable
 final class TFTBook {
     var decks = [TFTDeck]()
+    var browsing = false
     var selected: TFTDeck?
     var alternatives = [String:[String]]()
     var carriers = [String]()
@@ -35,7 +36,15 @@ final class TFTBook {
         loading = false
     }
 
+    private var triedLocal = false
+    func restoreLocal(_ catalog:TFTCatalog) {
+        guard decks.isEmpty, !triedLocal else { return }
+        triedLocal = true
+        if let cached = OPGGClient.cachedDecks(catalog,file:file) { decks = cached }
+    }
+
     func reset() {
+        triedLocal = false
         stop()
         decks = []
         filters = TFTPreferences()
@@ -45,6 +54,7 @@ final class TFTBook {
 
     func select(_ deck: TFTDeck?) {
         stop()
+        browsing = false
         selected = deck
         page = 0
         alternatives = [:]
@@ -59,6 +69,7 @@ final class TFTBook {
             matchCatalog = catalog
             page = 0
         }
+        if matchID == state.gameID && state.phase == .inProgress { matchDeck = selected }
         guard let result = state.lastResult, recorded != result.gameId else { return }
         recorded = result.gameId
         do {
@@ -167,14 +178,15 @@ struct TFTCompsView: View {
     @State private var tier = ""
     @State private var search = ""
     @State private var favorites = false
+    @State private var anyMatch = false
     @State private var expanded = false
     private func favoriteKey(_ deck:TFTDeck) -> String {
         String(model.tftReference.catalog?.sourceSet ?? 0) + "/" + deck.id
     }
     private func choose(_ deck:TFTDeck) {
         let ref = model.tftReference
-        guard !ref.locked else { return }
         book.select(deck)
+        if ref.locked { book.page = 1 }
         ref.enabled = true
         if !deck.isExample, model.coordinator.settings.useOPGG { book.fetch(model,details:deck) }
     }
@@ -183,9 +195,9 @@ struct TFTCompsView: View {
         return book.filters.matches(book.decks,catalog:c)
     }
     private var choices:[TFTDeck] {
-        if !exact.isEmpty { return exact }
+        if !anyMatch { return exact }
         guard let c = model.tftReference.catalog else { return [] }
-        return book.filters.matches(book.decks,catalog:c,alternatives:true)
+        return exact + book.filters.matches(book.decks,catalog:c,alternatives:true)
     }
     private var book: TFTBook { model.tftReference.book }
     private var filtered: [TFTDeck] {
@@ -197,22 +209,23 @@ struct TFTCompsView: View {
 
     var body: some View {
         VStack(alignment:.leading,spacing:10) {
-            if let deck = book.selected {
-                if !model.tftReference.locked {
+            if let deck = book.selected, !book.browsing {
+                Group {
                     HStack {
-                        Button("All comps") { book.select(nil); model.tftReference.enabled = false }
+                        Button("All comps") { book.browsing = true }
                         Button("Item alternatives") { book.fetch(model,details:deck) }
-                            .disabled(!model.coordinator.settings.useOPGG || book.loading)
+                            .disabled(model.tftReference.locked || !model.coordinator.settings.useOPGG || book.loading)
                         Spacer()
                     }
                 }
-                ScrollView { TFTDetail(book:book,deck:deck,editable:!model.tftReference.locked) }
-            } else if model.tftReference.locked {
-                ContentUnavailableView("No saved comp",systemImage:"square.grid.3x3",description:Text("Select a comp before the match."))
+                ScrollView { TFTDetail(book:book,deck:deck,editable:true) }
+
             } else {
                 if let catalog = model.tftReference.catalog {
                     @Bindable var planner = book
+                    if let chosen = book.selected { Button("↩ " + chosen.name) { book.browsing = false } }
                     DisclosureGroup("Build by champions and traits",isExpanded:$expanded) {
+                        Toggle("Any selected champion or trait",isOn:$anyMatch)
                         TFTBuilderView(model:model,catalog:catalog,query:$planner.filters,choose:choose)
                     }
                 }
@@ -230,7 +243,7 @@ struct TFTCompsView: View {
                         if model.tftReference.refreshing { ProgressView().controlSize(.small) }
                         Button("Refresh") { book.fetch(model,refresh:true) }
                         Text("OP.GG · public decks · cached for 24 hours").font(.caption)
-                    }.disabled(book.loading)
+                    }.disabled(book.loading || model.tftReference.locked)
                 } else { Text("Enable Use OP.GG builds in Settings to fetch public comps.") }
                 if exact.isEmpty && !book.decks.isEmpty {
                     GameLabel(choices.isEmpty ? "No matches" : "Partial matches · some selections are missing").foregroundStyle(.orange)
@@ -425,6 +438,10 @@ struct TFTResultsView: View {
                     description:Text("Results require a confirmed game ID and local placement from the League client."))
             }
             List {
+                ForEach(book.history.byStyle) { row in
+                    Text("\(row.name) · \(row.count) · Ø \(row.average,specifier:"%.2f") · Top 4 \(row.top4,format:.percent)")
+                        .foregroundStyle(.teal)
+                }
                 ForEach(book.history.summary) { row in
                     Text("\(row.name) · \(row.count) games · Avg. \(row.average,specifier:"%.2f") · Top 4 \(row.top4,format:.percent)")
                         .font(.headline)
@@ -489,7 +506,7 @@ struct TFTPracticeTiles: View {
 
 #if DEBUG
 @MainActor
-func renderTFTChecks(_ capture: HUDCapture) throws {
+func renderTFTChecks(_ capture: HUDCapture, model:AppModel) throws {
     let json = """
     {"metadata":{"patch":"19.2","lobbyRank":"Fixture"},"data":[
         {"id":"example","name":{"en_US":"Example · K/DA"},"stat":{"opTier":"S","label":{"compsCount":800,"avgPlacement":4.3}},
@@ -512,8 +529,22 @@ func renderTFTChecks(_ capture: HUDCapture) throws {
     try capture.write("comp-detail") {
         TFTDetail(book:book,deck:deck,editable:true).padding(20).frame(width:820).background(.background)
     }
+    let ref = model.tftReference
+    let original = ref.table
+    defer { ref.table = original }
+    var sample = TFTTable()
+    for member in deck.units { sample.add(member.unit.id) }
+    sample.swap(28,27)
+    sample.cells[27]?.stars = 2
+    sample.swap(29,3)
+    sample.level = 3
+    ref.table = sample
     try capture.write("tft-overlay") {
-        TFTCompactDeck(deck:deck,book:book).frame(width:capture.size.width - 320,alignment:.trailing)
+        HStack(spacing:32) {
+            TFTTableView(model:model,catalog:catalog).padding().frame(width:660,height:730,alignment:.top)
+                .clipped().background(.background)
+            TFTCompactDeck(deck:deck,book:book).frame(width:260)
+        }.frame(width:capture.size.width - 160,alignment:.trailing)
     }
 }
 #endif

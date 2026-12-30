@@ -182,17 +182,21 @@ package struct TFTDeck: Identifiable, Equatable, Sendable {
 
 extension OPGGClient {
     /// Cache raw, bounded public deck responses only after validation. Revalidate on every read.
-    package func tftDecks(_ catalog: TFTCatalog, file: URL?, refresh: Bool) async -> [TFTDeck]? {
-        let generation = DownloadCache.shared.generation
-        var cached: [TFTDeck]?
+    package static func cachedDecks(_ catalog:TFTCatalog,file:URL?) -> [TFTDeck]? {
         if let file, let attrs = try? file.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey]),
            let size = attrs.fileSize, size <= 1_000_000, let date = attrs.contentModificationDate,
            (0...Self.cacheMaxAge).contains(-date.timeIntervalSinceNow),
            let text = try? String(contentsOf: file, encoding: .utf8),
            let decks = try? TFTDeck.decode(text, catalog: catalog), !decks.isEmpty {
-            if !refresh { return decks }
-            cached = decks
+            return decks
         }
+        return nil
+    }
+
+    package func tftDecks(_ catalog: TFTCatalog, file: URL?, refresh: Bool) async -> [TFTDeck]? {
+        let generation = DownloadCache.shared.generation
+        let cached = Self.cachedDecks(catalog,file:file)
+        if let cached, !refresh { return cached }
         let response:[TFTDeck]? = await request(.tft, tool: "tft_list_meta_decks", arguments: ["lang":"en_US"]) { text in
             let result = try TFTDeck.decode(text, catalog: catalog)
             guard !result.isEmpty else { return nil }

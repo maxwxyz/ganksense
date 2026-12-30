@@ -80,40 +80,17 @@ public enum OverlayMoment: String, Sendable, Equatable {
 
     package func cards(preset: OverlayPreset, ordered: [OverlayModule], pins: Set<OverlayModule>,
                        available: Set<OverlayModule>, custom: [String: Bool], alert: Bool) -> [OverlayModule] {
-        let cap = switch self {
-        // The default lane has two cards. Additional choices are limited
-        // by the measured space on each rail, never by the opposite edge.
-        case .alive, .start: Int.max
-        case .shop: 2
-        case .dead: 4
-        case .tab: preset == .everything ? Int.max : 6
-        }
         let order = OverlayModule.ordered(ordered).filter { card in
             if self == .alive, card == .spike, !alert, !pins.contains(card) { return false }
             return available.contains(card) && includes(card, preset: preset, pins: pins, custom: custom)
         }
         let pinned = order.filter { pins.contains($0) }
         let rest = order.filter { !pins.contains($0) }
-        // A selected jungle card must survive an older saved order with more pins
-        // than slots. Keep the order of the surviving cards and the moment's cap.
-        let candidates = pinned + rest
-        var result = Array(candidates.prefix(cap))
-        if !result.contains(.jungler), candidates.contains(.jungler) {
-            result[result.count - 1] = .jungler
-        }
-        // A crowded custom shop should retain at least one requested
-        // purchase card, alongside the jungle line if selected.
-        if self == .shop, !result.contains(.shopping), !result.contains(.nextBuy),
-           let purchase = [OverlayModule.shopping, .nextBuy].first(where: candidates.contains),
-           let index = result.lastIndex(where: { $0 != .jungler }) {
-            result[index] = purchase
-        }
-        if self == .dead {
-            // Reserve room only for selected, available cards. User opt-outs survive.
-            let core = [OverlayModule.insights, .shopping].filter(candidates.contains)
-            result = Array((core + result.filter { !core.contains($0) }).prefix(cap))
-        }
-        return result
+        let result = pinned + rest
+        // Presets are defaults only. Keep the two critical death rows first.
+        guard self == .dead else { return result }
+        let core = [OverlayModule.insights, .shopping].filter(result.contains)
+        return core + result.filter { !core.contains($0) }
     }
 }
 

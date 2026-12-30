@@ -168,3 +168,12 @@ private let build = [0: "Infinity Edge", 1: "Phantom Dancer", 2: "Lord Dominik's
     #expect(e.suggest(snapshot:game,base:base,previous:nil)?.then?.id == 3031)
     #expect(ItemClassifier.classify(DDItem(id:3033,name:"Sterbliche Mahnung")).contains(.antiHeal))
 }
+
+@Test func missingImportedBootsStillAllowsUpgrade() throws {
+    let e = try bundledEngine()
+    for slots in [[0: "Infinity Edge"], [0: "Infinity Edge", 1: "Boots"]] {
+        let game = try jinx(e, slots: slots)
+        let base = BaseBuild(champion:"Jinx", role:.adc, starter:[], core:[3031], boots:nil, situational:[], source:.opgg, patch:"test")
+        #expect(e.ranked(snapshot:game,base:base).first(where: \.isBoots)?.item.id == 3006)
+    }
+}

@@ -572,6 +572,7 @@ struct BuffTimerCard: View {
 
 struct LaneGuideCard: View {
     let guide: LaneGuide
+    var includeNotes = true
     @Environment(\.hudScale) private var k
 
     var body: some View {
@@ -585,7 +586,7 @@ struct LaneGuideCard: View {
             if let focus = guide.focus {
                 GameLabel(focus).foregroundStyle(LeagueTheme.teal).lineLimit(2)
             }
-            ForEach(guide.notes, id: \.self) { note in
+            ForEach(includeNotes ? guide.notes : [], id: \.self) { note in
                 GameLabel(note).foregroundStyle(LeagueTheme.gold).lineLimit(1)
             }
             if !guide.wards.isEmpty {

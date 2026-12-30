@@ -10,6 +10,7 @@ package struct TFTArchive: Sendable {
         package let place: Int
         package let deckID, name: String?
         package let board, missing: [String]
+        package var style:String?
     }
 
     package struct Summary: Identifiable, Sendable {
@@ -29,6 +30,16 @@ package struct TFTArchive: Sendable {
         matches = stored.filter { $0.id > 0 && (1...8).contains($0.place) }
     }
 
+    package var byStyle:[Summary] {
+        let groups = Dictionary(grouping:matches.filter{$0.style != nil}) { match in
+            "Set \(match.set ?? 0) · \(match.patch ?? "—") · \(match.style ?? "")"
+        }
+        return groups.map { name, rows in
+            Summary(id:name,name:name,count:rows.count,average:Double(rows.map(\.place).reduce(0,+))/Double(rows.count),
+                    top4:Double(rows.filter{$0.place <= 4}.count)/Double(rows.count))
+        }.sorted{$0.name < $1.name}
+    }
+
     package var summary: [Summary] {
         let groups = Dictionary(grouping: matches.filter { $0.deckID != nil }) {
             "\($0.set ?? 0)-\($0.deckID ?? "")"
@@ -45,6 +56,7 @@ package struct TFTArchive: Sendable {
     package mutating func record(_ result: TFTResult, deck: TFTDeck?, catalog: TFTCatalog?) throws {
         guard let place = result.placement, result.gameId > 0,
               !matches.contains(where: { $0.id == result.gameId }) else { return }
+        var levels = [Int:Int]()
         var board = [String](), present = [String:[Int]](), equipment = [Int:[String]]()
         for piece in (result.localPlayer.boardPieces ?? []).prefix(28) {
             guard let raw = piece.name, !raw.isEmpty, raw.count <= 100 else { continue }
@@ -56,6 +68,7 @@ package struct TFTArchive: Sendable {
             }
             if piece.items != nil { equipment[board.count] = items }
             present[key, default: []].append(board.count)
+            levels[board.count] = piece.level
             let stars = piece.level.flatMap { (1...4).contains($0) ? String(repeating:"★",count:$0) : nil }
             board.append(([unit?.name ?? raw] + [stars].compactMap { $0 } + items).joined(separator:" · "))
         }
@@ -67,6 +80,9 @@ package struct TFTArchive: Sendable {
                     Set(equipment[$0] ?? []).intersection(member.items).count < Set(equipment[$1] ?? []).intersection(member.items).count
                 }) else { missing.append(member.name); continue }
                 present[key]?.removeAll { $0 == best }
+                if let level = levels[best],(1...4).contains(level),level < member.stars {
+                    missing.append(member.name+" "+String(repeating:"★",count:level)+" → "+String(repeating:"★",count:member.stars))
+                }
                 guard var gear = equipment[best] else { continue }
                 for item in member.items {
                     if let index = gear.firstIndex(of:item) { gear.remove(at:index) }
@@ -75,7 +91,7 @@ package struct TFTArchive: Sendable {
             }
         }
         let finish = Finish(id:result.gameId,date:Date(),set:catalog?.sourceSet,patch:deck?.patch,
-                            place:place,deckID:deck?.id,name:deck?.name,board:board,missing:missing)
+                            place:place,deckID:deck?.id,name:deck?.name,board:board,missing:missing,style:deck.map { $0.damageStyle+" · "+$0.priceBand })
         let updated = [finish] + matches.prefix(499)
         if let file {
             try FileManager.default.createDirectory(at:file.deletingLastPathComponent(),withIntermediateDirectories:true)

@@ -57,6 +57,13 @@ final class TabWatcher {
     }
     private var watchLane = false
     private var pointerMonitor: Any?
+    private var mouseWasDown = true
+    private var lastGoldClick = -Double.infinity
+    private func deliver(_ point:CGPoint, time:Double) {
+        guard time > lastGoldClick + 0.12 else { return }
+        lastGoldClick = time
+        onShopClick?(point)
+    }
     var paused = false
     var bindings: [String: Int] = [:]
     func updateDeath(_ dead: Bool) { shop.updateDeath(dead) }
@@ -115,9 +122,9 @@ final class TabWatcher {
                         // Use the event point even if the pointer has already moved.
                         // Quartz measures y downwards from the primary display.
                         if let point = event.cgEvent?.location, let top = NSScreen.screens.first?.frame.maxY {
-                            self.onShopClick?(CGPoint(x: point.x, y: top - point.y))
+                            self.deliver(CGPoint(x:point.x,y:top-point.y),time:event.timestamp)
                         } else {
-                            self.onShopClick?(NSEvent.mouseLocation)
+                            self.deliver(NSEvent.mouseLocation,time:event.timestamp)
                         }
                     }
                 }
@@ -243,6 +250,16 @@ final class TabWatcher {
             return
         }
         guard !paused else { return }
+        // Some full-screen Spaces suppress global mouse notifications.
+        if watchShopClick && !simulate {
+            let down = CGEventSource.buttonState(.combinedSessionState,button:.left)
+            let keys = sample()
+            if down && !mouseWasDown && !held && !keys.tab && !keys.modifier && quickOpen?() != true &&
+                CGEventSource.flagsState(.combinedSessionState).intersection([.maskControl,.maskAlternate,.maskCommand,.maskShift]).isEmpty {
+                deliver(NSEvent.mouseLocation,time:ProcessInfo.processInfo.systemUptime)
+            }
+            mouseWasDown = down
+        } else { mouseWasDown = true }
         if watchQuick && !simulate {
             let mods = CGEventSource.flagsState(.combinedSessionState)
                 .intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift])
@@ -406,7 +423,7 @@ enum HUDKeys {
                                    ("Red collected", kVK_ANSI_V), ("Blue collected", kVK_ANSI_N)]
     static let lane: [Binding] = [("Top", kVK_ANSI_T), ("Mid", kVK_ANSI_M), ("Bot", kVK_ANSI_Y),
                                   ("Missing", kVK_ANSI_S), ("Ward", kVK_ANSI_H), ("Clear marks", kVK_ANSI_C)]
-    static let all: [Binding] = [("Scoreboard", kVK_Tab), ("Shop", kVK_ANSI_P)] + buffs + lane + [("TFT page", kVK_ANSI_T)]
+    static let all: [Binding] = [("Scoreboard", kVK_Tab), ("Shop", kVK_ANSI_P)] + buffs + lane + [("TFT page", kVK_ANSI_T), ("TFT board", kVK_ANSI_G)]
     // Physical macOS virtual key codes (HIToolbox/Events.h). No text or event stream recorded.
     static let keys: [Binding] = [("Tab", kVK_Tab), ("Space", kVK_Space)] +
         Array(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789".map(String.init),

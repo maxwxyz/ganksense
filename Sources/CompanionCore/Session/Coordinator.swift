@@ -53,6 +53,10 @@ public final class Coordinator {
         guard phase == .inGame, let game = session, let snapshot, liveStatus == .connected,
               snapshot.isSummonersRift || snapshot.isPracticeTool, let time = snapshot.gameData?.gameTime,
               time > 0, snapshot.me != nil, action != .collected || !snapshot.localPlayerDead else { return }
+        if action == .collected || action == .clear {
+            game.notes.collect(crest.rawValue)
+            campClocks = game.notes.active(at:time)
+        }
         game.timers.mark(crest, action, at: time)
         buffReadings = game.timers.readings(snapshot, settings: settings)
     }
@@ -65,13 +69,24 @@ public final class Coordinator {
     public internal(set) var jungler: JunglerStatus?
     package internal(set) var laneGuide: LaneGuide?
 
+    package internal(set) var campClocks = [RiftNotes.Entry]()
+    package func camp(_ name:String, at point:CGPoint?, duration:Int = 0, erase:Bool = false) {
+        guard phase == .inGame, liveStatus == .connected, let game = session, let snapshot,
+              snapshot.isSummonersRift || snapshot.isPracticeTool, let now = snapshot.gameData?.gameTime else { return }
+        if erase, let point { game.notes.erase(near:point) }
+        else { game.notes.mark(name,at:point,time:now,duration:duration,save:settings.desk.remember) }
+        campClocks = game.notes.active(at:now)
+    }
     package internal(set) var mapBook = MapBook()
 
     package func placeMap(_ kind: MapBook.Kind, point: CGPoint, remove: Bool = false) {
         guard phase == .inGame, liveStatus == .connected, let game = session, let snapshot,
               snapshot.isSummonersRift || snapshot.isPracticeTool, let now = snapshot.gameData?.gameTime else { return }
         if remove { mapBook.remove(near:point) }
-        else { mapBook.place(kind, point:point, now:now) }
+        else {
+            mapBook.place(kind, point:point, now:now)
+            if settings.desk.remember { game.notes.mark(kind.rawValue,at:point,time:now) }
+        }
         updateLaneGuide(game, snapshot)
     }
 
