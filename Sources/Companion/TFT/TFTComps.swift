@@ -36,7 +36,15 @@ final class TFTBook {
         loading = false
     }
 
+    private var triedLocal = false
+    func restoreLocal(_ catalog:TFTCatalog) {
+        guard decks.isEmpty, !triedLocal else { return }
+        triedLocal = true
+        if let cached = OPGGClient.cachedDecks(catalog,file:file) { decks = cached }
+    }
+
     func reset() {
+        triedLocal = false
         stop()
         decks = []
         filters = TFTPreferences()

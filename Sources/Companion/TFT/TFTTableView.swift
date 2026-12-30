@@ -127,7 +127,12 @@ struct TFTTableView: View {
             }
             ForEach(piece.items.indices,id:\.self) { k in
                 Button("− " + piece.items[k]) {
-                    change { $0.cells[i]?.items.remove(at:k); $0.bag.append(piece.items[k]) }
+                    change { draft in
+                        guard draft.cells[i]?.id == piece.id, draft.cells[i]?.items == piece.items,
+                              piece.items.indices.contains(k) else { return }
+                        draft.cells[i]?.items.remove(at:k)
+                        draft.bag.append(piece.items[k])
+                    }
                 }
             }
             let options = TFTPreferences.items(u,catalog:catalog,role:nil).prefix(3).map(\.name)
@@ -154,9 +159,13 @@ struct TFTTableView: View {
                     TFTStrip(names:[name])
                     Button(name) {
                         guard let slot, let p = table.cells[slot], p.items.count < 3 else { return }
-                        change { $0.cells[slot]?.items.append(name); $0.bag.remove(at:i) }
+                        change { draft in
+                            guard draft.bag.indices.contains(i),draft.bag[i] == name else { return }
+                            draft.cells[slot]?.items.append(name)
+                            draft.bag.remove(at:i)
+                        }
                     }
-                    Button("×") { change { $0.bag.remove(at:i) } }
+                    Button("×") { change { if $0.bag.indices.contains(i), $0.bag[i] == name { $0.bag.remove(at:i) } } }
                 }
             }
             LazyVGrid(columns:[GridItem(.adaptive(minimum:84))]) {

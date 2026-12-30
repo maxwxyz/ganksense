@@ -369,6 +369,9 @@ final class TFTController {
             if locked { reference.book.stop() }
         }
         if !model.coordinator.settings.useOPGG { reference.book.stop() }
+        else if locked, reference.preferencesLoaded, !model.isDemo, let catalog = reference.catalog {
+            reference.book.restoreLocal(catalog)
+        }
         if !model.coordinator.settings.artEnabled, reference.artwork.attempted || reference.artwork.loading { reference.artwork.clear() }
         if let game = state.gameID, locked, reference.boardMatch != game {
             if reference.boardMatch != nil {

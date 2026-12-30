@@ -8,7 +8,6 @@ package struct DeskLayout: Codable, Equatable, Sendable {
     package var styles = [String:Double]()
     package var focusCards = [String:Set<String>]()
     package var focus = Set<String>()
-    package var manualRole = ""
     package var autoRole = true
     package var profile = "league"
     package var saved = [String:RoleCards]()
@@ -17,9 +16,6 @@ package struct DeskLayout: Codable, Equatable, Sendable {
     package var remember = false
     package var manualMapOnly = false
     package var tftGear = true
-    package var tftPhase = "Late"
-    package var tftEdge = true
-    package var tftDisplay = true
     package var reviewMap = true
     package init() {}
 

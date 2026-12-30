@@ -86,4 +86,3 @@ import Foundation
     #expect(n.pickup(for:n.clocks[1],at:75,window:60) == 0)
     #expect(n.active(at:80).count == 2)
 }
-

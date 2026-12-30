@@ -184,3 +184,19 @@ private let fixture = """
     #expect(history.byStyle.first?.count == 1)
     #expect(history.byStyle.first?.name.contains(deck.patch) == true)
 }
+
+@Test func compRestoreIsLocalFreshAndSetBound() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at:dir) }
+    try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+    let url = dir.appendingPathComponent("meta.json")
+    var c = try #require(TFTCatalog.bundled)
+    #expect(OPGGClient.cachedDecks(c,file:url) == nil)
+    try fixture.write(to:url,atomically:true,encoding:.utf8)
+    #expect(OPGGClient.cachedDecks(c,file:url)?.first?.name == "Example")
+    c.sourceSet = 20
+    #expect(OPGGClient.cachedDecks(c,file:url) == nil)
+    c.sourceSet = 19
+    try FileManager.default.setAttributes([.modificationDate:Date(timeIntervalSinceNow:-100000)],ofItemAtPath:url.path)
+    #expect(OPGGClient.cachedDecks(c,file:url) == nil)
+}
