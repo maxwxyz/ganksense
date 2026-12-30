@@ -1222,7 +1222,7 @@ struct HUDCapture {
             .background(color == .dark ? Color(white:0.14) : Color(white:0.87))
             .environment(\.colorScheme,color)
         let image: CGImage?
-        if name == "quick" {
+        if name == "quick" || name == "tft-overlay" {
             // AppKit controls need a real hosting view. Draw only our own offscreen view.
             let host = NSHostingView(rootView:view)
             let bounds = CGRect(origin:.zero,size:size)
