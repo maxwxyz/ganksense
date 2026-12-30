@@ -112,7 +112,7 @@ curl -fsSL https://raw.githubusercontent.com/maxwxyz/ganksense/main/scripts/inst
 
 The installer checks the latest public release on **maxwxyz/ganksense**, including prereleases. It verifies the ZIP checksum, app identity and signature before replacing an existing copy. Updates keep your data. The app offers a daily update check in **Settings → General**. It never installs updates automatically.
 
-Choose whether to use OP.GG in **Settings → General → Builds**. **Settings → Status → Test OP.GG** checks Jinx ADC items, runes, counters and the matchup with Ashe without using cached data. The recent activity list separates requests, cache hits, fallback builds and unavailable data. Manual tests stay out of draft and game counts. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md).
+Choose whether to use OP.GG in **Settings → General → Builds**. **Settings → Status → Test OP.GG** checks Jinx ADC items, runes, counters and the matchup with Ashe without using cached data. The recent activity list separates requests, cache hits, fallback builds and unavailable data. Manual tests stay out of draft and game counts. Post-game reviews highlight up to three measurable gaps against the next tier or your own recent results. Use the clock button in the menu bar popover to [review your games](docs/game-progress.md).
 
 ### Uninstall
 
