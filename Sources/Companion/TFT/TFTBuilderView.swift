@@ -43,7 +43,7 @@ struct TFTBuilderView:View {
                 Text((units.map(\.name) + query.traits.sorted()).joined(separator:"  ·  ")).bold().lineLimit(2)
                 let partners = query.partners(book.decks,catalog:catalog)
                 if !partners.isEmpty {
-                    Text("Shared traits · " + partners.joined(separator:"   ")).font(.caption)
+                    GameLabel("Shared traits · " + partners.joined(separator:"   ")).font(.caption)
                 }
                 HStack {
                     Toggle("Fill team",isOn:$query.fill)

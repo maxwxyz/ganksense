@@ -232,7 +232,7 @@ struct OverlayView: View {
                         ForEach(Crest.allCases, id: \.self) { crest in
                             let dropped = c.timers.contains { $0.pickup && $0.label.hasPrefix(crest.rawValue) }
                             let clock = String(format: "%d:%02d", duration / 60, duration % 60)
-                            Text(crest.rawValue + (dropped ? " · Taken" : " + " + clock))
+                            GameLabel(crest.rawValue + (dropped ? " · Taken" : " + " + clock))
                                 .font(LeagueTheme.body(12 * stack.scale, .semibold))
                                 .foregroundStyle(crest == .red ? LeagueTheme.red : LeagueTheme.teal)
                                 .frame(maxWidth: .infinity)
@@ -246,7 +246,7 @@ struct OverlayView: View {
                 }
                 if state.moment == .dead {
                     if let first = c.timers.first(where: { ["Dragon","Elder","Baron"].contains($0.label) }) {
-                        Text(first.label + " · " + first.clock)
+                        GameLabel(first.label + " · " + first.clock)
                             .font(LeagueTheme.body(12 * stack.scale)).foregroundStyle(LeagueTheme.gold)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(8 * stack.scale)
                             .leaguePanel(scale: stack.scale)
@@ -267,7 +267,7 @@ struct OverlayView: View {
                     HStack {
                         Text("Next buy").leagueLabel(scale: stack.scale, color: LeagueTheme.gold, size: 11)
                         Spacer()
-                        Text(s.costRemaining == 0 ? "✓ Ready" : "\(s.costRemaining)g left")
+                        GameLabel(s.costRemaining == 0 ? "✓ Ready" : "\(s.costRemaining)g left")
                             .foregroundStyle(s.costRemaining == 0 ? LeagueTheme.teal : LeagueTheme.gold)
                             .font(LeagueTheme.body(12 * stack.scale, .medium))
                     }
@@ -280,7 +280,7 @@ struct OverlayView: View {
                             .fixedSize(horizontal:false, vertical:true).lineLimit(2)
                     }
                     if state.moment == .shop, let why = c.plan?.why ?? s.reasons.first {
-                        Text(why).font(LeagueTheme.body(12 * stack.scale)).lineLimit(2)
+                        GameLabel(why).font(LeagueTheme.body(12 * stack.scale)).lineLimit(2)
                     }
                 }
                 .foregroundStyle(LeagueTheme.text)
@@ -322,11 +322,11 @@ struct OverlayView: View {
                     }
                 }
                 ForEach(Array(c.shopping.enumerated()), id: \.offset) { line in
-                    Text(line.element).font(.system(size: 12 * stack.scale, weight: .medium))
+                    GameLabel(line.element).font(.system(size: 12 * stack.scale, weight: .medium))
                         .lineLimit(line.element.hasPrefix("Buy now:") ? 3 : 1)
                 }
                 if let source = c.source {
-                    Text(source).foregroundStyle(LeagueTheme.muted)
+                    GameLabel(source).foregroundStyle(LeagueTheme.muted)
                         .font(.system(size: 12 * stack.scale)).lineLimit(1)
                 }
             }

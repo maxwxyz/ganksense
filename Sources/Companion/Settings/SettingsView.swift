@@ -178,6 +178,7 @@ struct RowDivider: View {
 /// one setting: title (and an optional caption hint directly under it) on the left, its control right-aligned in
 /// the fixed trailing column, both vertically centred in the row.
 struct SettingRow<Control: View>: View {
+    @Environment(\.locale) private var locale
     let title: String
     var hint: String?
     @ViewBuilder var control: Control
@@ -187,7 +188,7 @@ struct SettingRow<Control: View>: View {
             HStack(spacing: 8) {
                 Text(LocalizedStringKey(title))
                 Spacer(minLength: 4)
-                control.environment(\.settingTitle, NSLocalizedString(title, comment:""))
+                control.environment(\.settingTitle, locale.gameLabel(title))
                     .accessibilityLabel(Text(LocalizedStringKey(title)))
             }
             if let hint {
@@ -934,10 +935,10 @@ struct HUDKeysEditor: View {
                 Text("Some shortcuts overlap. Assign a different key to each action.").foregroundStyle(.orange)
             }
             if !model.unregisteredKeys.isEmpty {
-                Text("Unavailable · " + model.unregisteredKeys.joined(separator:", ")).foregroundStyle(.orange)
+                GameLabel("Unavailable · " + model.unregisteredKeys.joined(separator:", ")).foregroundStyle(.orange)
             }
             ShortcutTest(settings:settings)
-            if !model.lastControl.isEmpty { Text("Last action · " + model.lastControl).font(.caption) }
+            if !model.lastControl.isEmpty { GameLabel("Last action · " + model.lastControl).font(.caption) }
         }.padding(.vertical,8)
     }
 }
@@ -1008,7 +1009,7 @@ struct MomentGrid: View {
                     GridRow {
                         Text(LocalizedStringKey(card.title)).font(.callout)
                         ForEach(moments.indices,id:\.self) { i in
-                            Toggle(NSLocalizedString(card.title,comment:"") + " · " + NSLocalizedString(labels[i],comment:""), isOn: selection(card,moments[i]))
+                            Toggle(model.uiLocale.gameLabel(card.title) + " · " + model.uiLocale.gameLabel(labels[i]), isOn: selection(card,moments[i]))
                                 .labelsHidden().toggleStyle(.checkbox)
                         }
                     }

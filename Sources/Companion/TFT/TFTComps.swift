@@ -176,6 +176,7 @@ struct TFTCompsView: View {
         guard !ref.locked else { return }
         book.select(deck)
         ref.enabled = true
+        if !deck.isExample, model.coordinator.settings.useOPGG { book.fetch(model,details:deck) }
     }
     private var exact:[TFTDeck] {
         guard let c = model.tftReference.catalog else { return [] }
@@ -234,7 +235,7 @@ struct TFTCompsView: View {
                     }.disabled(book.loading)
                 } else { Text("Enable Use OP.GG builds in Settings to fetch public comps.") }
                 if exact.isEmpty && !book.decks.isEmpty {
-                    Text(choices.isEmpty ? "No matches" : "Partial matches · some selections are missing").foregroundStyle(.orange)
+                    GameLabel(choices.isEmpty ? "No matches" : "Partial matches · some selections are missing").foregroundStyle(.orange)
                 }
                 if book.decks.isEmpty && !book.loading {
                     ContentUnavailableView("Choose a pre-game plan",systemImage:"square.grid.3x3",
@@ -255,10 +256,10 @@ struct TFTCompsView: View {
                             }
                         }
                     }
-                }
+                }.frame(minHeight:220)
             }
             if book.loading { ProgressView().controlSize(.small) }
-            if !book.message.isEmpty { Text(book.message).font(.callout).foregroundStyle(.secondary) }
+            if !book.message.isEmpty { GameLabel(book.message).font(.callout).foregroundStyle(.secondary) }
         }.padding(14).frame(minHeight:480)
     }
 }
@@ -280,8 +281,8 @@ struct TFTDetail: View {
                     }
                 }
             }
-            Text(deck.plan).font(.headline)
-            Text("Carousel · " + deck.carousel.joined(separator:"  ·  "))
+            GameLabel(deck.plan).font(.headline)
+            GameLabel("Carousel · " + deck.carousel.joined(separator:"  ·  "))
             Divider()
             HStack(alignment:.top,spacing:20) {
                 VStack(alignment:.leading,spacing:6) {
@@ -310,7 +311,7 @@ struct TFTDetail: View {
                         ForEach(Array((book.alternatives[member.unit.id] ?? []).enumerated()),id:\.offset) { _, line in
                             HStack {
                                 TFTStrip(names:line.components(separatedBy:" + "))
-                                Text("Or · " + line).font(.callout).foregroundStyle(.secondary)
+                                GameLabel("Or · " + line).font(.callout).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -318,7 +319,7 @@ struct TFTDetail: View {
             }
             let backup = deck.alternatives(in:book.decks)
             if !backup.isEmpty { Text("Plan B · " + backup.joined(separator:" / ")).font(.headline) }
-            Text(editable ? "Example formation · select two cells to swap" : "Formation · front to back").font(.headline)
+            GameLabel(editable ? "Example formation · select two cells to swap" : "Formation · front to back").font(.headline)
             TFTCompGrid(deck:deck,cells:book.cells,source:source,compact:false) { index in
                 guard editable else { return }
                 if let source { book.cells.swapAt(source,index); self.source = nil }
@@ -367,7 +368,7 @@ struct TFTCompactDeck: View {
             }
             if book.page > 0 {
                 Divider()
-                Text(["","Board","Items","Plan","Formation"][book.page]).font(.caption.bold()).foregroundStyle(.mint)
+                GameLabel(["","Board","Items","Plan","Formation"][book.page]).font(.caption.bold()).foregroundStyle(.mint)
                 switch book.page {
                 case 1:
                     ForEach(deck.shopping) { member in
@@ -389,7 +390,7 @@ struct TFTCompactDeck: View {
                         Text(member.items.joined(separator:" · ")).fixedSize(horizontal:false,vertical:true)
                     }
                 case 3:
-                    Text(deck.plan)
+                    GameLabel(deck.plan)
                     TFTStrip(names:deck.carousel.prefix(9).map { $0.components(separatedBy:" ×").first ?? "" })
                     Text(deck.carousel.joined(separator:" · ")).fixedSize(horizontal:false,vertical:true)
                     Text(deck.traits.joined(separator:" · ")).foregroundStyle(.mint)

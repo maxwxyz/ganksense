@@ -350,7 +350,7 @@ private struct CompanionBoard: View {
                         }
                     }.controlSize(.small)
                     ForEach(Array(c.buffReadings.filter { !$0.pickup }.prefix(4)), id: \.label) { timer in
-                        HStack { Text(timer.label); Spacer(); Text(timer.clock).monospacedDigit() }.font(.caption)
+                        HStack { GameLabel(timer.label); Spacer(); Text(timer.clock).monospacedDigit() }.font(.caption)
                     }
                 } else if !c.augments.isEmpty {
                     AugmentsCard(augments: c.augments)
@@ -484,7 +484,7 @@ private struct CompanionBoard: View {
                     }
                     MatchDashboard(model: model, snapshot: snapshot)
                 } else {
-                    Text(c.waitingForPlayer ? "Waiting for your champion" : "Waiting for live game data")
+                    GameLabel(c.waitingForPlayer ? "Waiting for your champion" : "Waiting for live game data")
                     if let plan = c.loadingPlan { Text(plan) }
                 }
             }
@@ -500,7 +500,7 @@ private struct CompanionBoard: View {
         DraftControls(model: model)
         if let build = model.shownBuild {
             HStack { portrait(build.champion,size:30); Text(build.champion).font(.largeTitle.bold()) }
-            Text(build.source == .template ? "Built-in build" : "OP.GG build").leagueLabel(color: LeagueTheme.gold)
+            GameLabel(build.source == .template ? "Built-in build" : "OP.GG build").leagueLabel(color: LeagueTheme.gold)
             items(build.starter, title: "Start")
             items(build.core, title: "Core")
         } else {

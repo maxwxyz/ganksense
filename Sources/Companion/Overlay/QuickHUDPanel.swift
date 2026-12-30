@@ -70,7 +70,7 @@ struct InGameSettings: View {
             HStack {
                 Text("Game HUD").font(.headline)
                 Spacer()
-                Button("Close  \(model.coordinator.settings.hudMenuShortcut.label)") { action(.menu) }
+                Button { action(.menu) } label: { HStack { Text("Close"); Text(verbatim:model.coordinator.settings.hudMenuShortcut.label) } }
             }
             Picker("Page",selection:$section) {
                 Text("HUD").tag(0)

@@ -196,7 +196,7 @@ final class TFTController {
             }
         }
         model.previewTFTPin = { [weak self] in self?.showSample() }
-        let host = NSHostingView(rootView: TFTPinCard(reference: model.tftReference))
+        let host = NSHostingView(rootView: TFTPinCard(reference: model.tftReference).environment(\.locale,model.uiLocale))
         host.sizingOptions = []
         host.safeAreaRegions = []
         // Keep the host out of the window's content-size constraint feedback loop.
@@ -334,7 +334,7 @@ final class TFTController {
             if locked { reference.book.stop() }
         }
         if !model.coordinator.settings.useOPGG { reference.book.stop() }
-        if !model.coordinator.settings.artEnabled, reference.artwork.attempted { reference.artwork.clear() }
+        if !model.coordinator.settings.artEnabled, reference.artwork.attempted || reference.artwork.loading { reference.artwork.clear() }
         reference.book.observe(state,catalog:reference.catalog)
         let lobby = state.phase == .lobby
         if lobby && !lastLobby && !model.isDemo && model.coordinator.settings.autoTFT {

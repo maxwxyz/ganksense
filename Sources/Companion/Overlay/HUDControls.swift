@@ -39,7 +39,7 @@ struct MarkerPad: View {
                     Text(timer.label + " · " + timer.clock).monospacedDigit()
                 }
                 if let jungle = c.jungleIndicator { JunglerRow(status:jungle) }
-                ForEach(c.laneGuide?.notes ?? [],id:\.self) { Text($0).font(.caption) }
+                ForEach(c.laneGuide?.notes ?? [],id:\.self) { GameLabel($0).font(.caption) }
                 if !model.lastControl.isEmpty { Text("✓ " + model.lastControl).foregroundStyle(LeagueTheme.teal) }
             }
         }.controlSize(.small).buttonStyle(.bordered)
